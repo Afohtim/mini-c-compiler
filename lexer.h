@@ -9,7 +9,7 @@
 
 namespace dsl {
 
-    enum class TokenType {
+    enum class TokenType : short {
         // Operators
         //
         // Arithmetic
@@ -140,10 +140,11 @@ namespace dsl {
     static_assert(static_cast<int>(TokenType::Identifier)+1 == static_cast<int>(TokenType::Eof));
 
 
-    struct TokensInfo {
+    struct TokensData {
         std::vector<TokenType> tokens;
         std::vector<int> tokens_info;
         std::unordered_map<std::string_view, int> identifier_id;
+        std::vector<std::string_view> identifiers;
         std::vector<int> int_values;
         std::vector<float> float_values;
         std::vector<char> char_values;
@@ -151,10 +152,10 @@ namespace dsl {
 
     };
 
-    int token_position(TokensInfo &tokens_info, int token_id, const std::string &text);
+    int token_position(TokensData &tokens_data, int token_id, const std::string &text);
 
 
-    bool lex(const std::string &file_text, TokensInfo &tokens_info);
+    bool lex(const std::string &file_text, TokensData &tokens_data);
 
 
 }

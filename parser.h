@@ -1,0 +1,42 @@
+#ifndef DSL_PARSER_H
+#define DSL_PARSER_H
+#include <vector>
+#include "lexer.h"
+
+
+
+namespace dsl {
+    enum class ASTNodeType : short {
+        Program,
+        Function,
+        Block,
+        Declaration,
+        Assignment,
+        Return,
+        Identifier,
+        IntLiteral,
+        IntType,
+    };
+
+    struct ASTNode {
+        int token_ref;
+        int left = -1;
+        int right = -1;
+    };
+
+    struct ParserData {
+        std::vector<ASTNode> nodes;
+        std::vector<int> children;
+        std::vector<int> parent;
+        std::vector<ASTNodeType> types;
+        std::vector<int> scratch_stack;
+    };
+
+    int ast_get_child(const ParserData &data, int parent, int child_id);
+    std::string_view primary_data(const ParserData &data, const TokensData &tokens_data, int node);
+
+    bool parse(const TokensData &tokens_data, ParserData &parser_data);
+}
+
+
+#endif //DSL_PARSER_H

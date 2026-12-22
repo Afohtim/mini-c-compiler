@@ -1,0 +1,214 @@
+#include "parser.h"
+#include <cassert>
+// TODO change asserts to some kind of error handling
+namespace {
+    struct ParseInfo {
+        int current_token = 0;
+        const dsl::TokensData &tokens_info;
+        dsl::ParserData &parser_data;
+    };
+
+    int create_ast_node(const ParseInfo &info, dsl::ASTNodeType type) {
+        int node_id = info.parser_data.nodes.size();
+        info.parser_data.nodes.push_back({info.current_token});
+        info.parser_data.parent.push_back(-1);
+        info.parser_data.types.push_back(type);
+
+        info.parser_data.scratch_stack.push_back(node_id);
+        return node_id;
+    }
+
+    // int scratch_node_init(ParseInfo &info, int node_id) {
+    //     return info.parser_data.scratch_stack.size();
+    // }
+
+    void connect_parent_child(ParseInfo &info, int parent, int scratch_ptr) {
+        info.parser_data.nodes[parent].left = info.parser_data.children.size();
+        info.parser_data.nodes[parent].right = (int) info.parser_data.children.size() +
+                                                (info.parser_data.scratch_stack.size() - scratch_ptr);
+        // TODO think about the memory allocation
+        info.parser_data.children.insert(info.parser_data.children.end(),
+            std::make_move_iterator(info.parser_data.scratch_stack.begin()+scratch_ptr),
+            std::make_move_iterator(info.parser_data.scratch_stack.end()));
+        info.parser_data.scratch_stack.erase(info.parser_data.scratch_stack.begin()+scratch_ptr,
+            info.parser_data.scratch_stack.end());
+        // info.parser_data.children[parent].push_back(child);
+        // TODO decide if the parent array is needed
+        // info.parser_data.parent[child] = parent;
+    }
+
+    dsl::TokenType current_token(ParseInfo &info) {
+        return info.tokens_info.tokens [info.current_token];
+    }
+
+    int parse_type(ParseInfo &info) {
+        if (current_token(info) == dsl::TokenType::IntKeyword) {
+            int node = create_ast_node(info, dsl::ASTNodeType::IntType);
+            info.current_token++;
+            return node;
+        }
+        return -1;
+    }
+
+    int parse_primary(ParseInfo &info) {
+        // TODO finish primary. just parsing ints rn
+        switch (current_token(info)) {
+            case dsl::TokenType::IntLiteral: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::IntLiteral);
+                info.current_token++;
+                return node_id;
+            }
+            case dsl::TokenType::Identifier: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::Identifier);
+                info.current_token++;
+                return node_id;
+            }
+            default: return -1;
+        }
+
+        // TODO handle the wrong token; either throw <token_type> expected
+        // or make a broken node that redirects to the needed token type
+        return -1;
+    }
+
+
+    int parse_unary(ParseInfo &info) {
+        // TODO actually parse unary
+        return parse_primary(info);
+
+    }
+
+    int parse_binary_operator(ParseInfo &info) {
+        int left = parse_unary(info);
+        // TODO operator precedence climbing
+        return left;
+    }
+
+    int parse_assignment(ParseInfo &info) {
+        return parse_binary_operator(info);
+        // TODO assignment
+    }
+
+    int parse_expression(ParseInfo &info) {
+        return parse_assignment(info);
+    }
+
+    int parse_statement(ParseInfo &info) {
+        if (current_token(info) == dsl::TokenType::ReturnKeyword) {
+            int node_id = create_ast_node(info, dsl::ASTNodeType::Return);
+            int scratch_ptr = info.parser_data.scratch_stack.size();
+            info.current_token++;
+            parse_expression(info);
+            // TODO handle it somehow?
+            assert(current_token(info) == dsl::TokenType::Semicolon);
+            info.current_token++;
+
+            info.parser_data.nodes[node_id].left = info.parser_data.scratch_stack.back();
+            info.parser_data.scratch_stack.pop_back();
+
+            return node_id;
+        }
+        // TODO check if this is correct
+        return parse_expression(info);
+    }
+
+    int parse_block_item(ParseInfo &info) {
+        return parse_statement(info);
+    }
+
+    int parse_block(ParseInfo &info) {
+        assert(current_token(info) == dsl::TokenType::BraceOpen);
+        int node_id = create_ast_node(info, dsl::ASTNodeType::Block);
+        int scratch_ptr = info.parser_data.scratch_stack.size();
+        info.current_token++;
+        while (current_token(info) != dsl::TokenType::BraceClose
+            && current_token(info) != dsl::TokenType::Eof) {
+            parse_block_item(info);
+            connect_parent_child(info, node_id, scratch_ptr);
+        }
+        assert(current_token(info) == dsl::TokenType::BraceClose);
+        info.current_token++;
+        return node_id;
+    }
+
+    int parse_function(ParseInfo &info) {
+        int node_id = create_ast_node(info, dsl::ASTNodeType::Function);
+        int scratch_ptr = info.parser_data.scratch_stack.size();
+        parse_type(info);
+        assert(current_token(info) == dsl::TokenType::Identifier);
+        info.parser_data.nodes[node_id].token_ref = info.current_token;
+        info.current_token++;
+
+        assert(current_token(info) == dsl::TokenType::ParenthesisOpen);
+        info.current_token++;
+        // TODO parse function parameters
+        assert(current_token(info) == dsl::TokenType::ParenthesisClose);
+        info.current_token++;
+
+        if(current_token(info) == dsl::TokenType::BraceOpen) {
+            parse_block(info);
+        } else if (current_token(info) != dsl::TokenType::Semicolon) {
+            info.current_token++;
+        } else {
+            // TODO handle error
+            // add error node as a child?
+        }
+        connect_parent_child(info, node_id, scratch_ptr);
+
+        return node_id;
+    }
+
+}
+
+int dsl::ast_get_child(const ParserData &data, int parent, int child_id) {
+    switch (data.types[parent]) {
+        case ASTNodeType::Program:
+        case ASTNodeType::Function:
+        case ASTNodeType::Block:
+        case ASTNodeType::Declaration: {
+            return data.children[data.nodes[parent].left + child_id];
+        }
+        case ASTNodeType::Assignment:
+        case ASTNodeType::Return:
+        case ASTNodeType::Identifier:
+        case ASTNodeType::IntLiteral:
+        case ASTNodeType::IntType: {
+            if (child_id == 0) {
+                return data.children[data.nodes[parent].left];
+            }
+            if (child_id == 1) {
+                return data.children[data.nodes[parent].right];
+            }
+            return -1;
+        }
+    }
+    return -1;
+}
+
+
+
+std::string_view dsl::primary_data(const ParserData &data, const TokensData &tokens_data, int node) {
+    switch (data.types[node]) {
+        case ASTNodeType::IntLiteral: {
+            // TODO design how to handle it
+            return std::to_string(tokens_data.int_values[data.nodes[node].token_ref]);
+        }
+        case ASTNodeType::Identifier: {
+            return tokens_data.identifiers[tokens_data.tokens_info[data.nodes[node].token_ref]];
+        }
+        // TODO handle
+        default: return {};
+    }
+}
+
+
+bool dsl::parse(const TokensData &tokens_data, ParserData &parser_data) {
+    ParseInfo info(0, tokens_data, parser_data);
+    int node = create_ast_node(info, dsl::ASTNodeType::Program);
+    int scratch_ptr = info.parser_data.scratch_stack.size();
+    while (current_token(info) != dsl::TokenType::Eof) {
+        parse_function(info);
+        connect_parent_child(info, node, scratch_ptr);
+    }
+    return true;
+}

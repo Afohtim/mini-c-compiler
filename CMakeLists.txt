@@ -4,5 +4,11 @@ project(DSL)
 set(CMAKE_CXX_STANDARD 20)
 
 add_executable(DSL main.cpp
-        dsl.cpp
-        dsl.h)
+        lexer.cpp
+        lexer.h
+        parser.h
+        parser.cpp
+        sema.cpp
+        sema.h
+        codegen.cpp
+        codegen.h)

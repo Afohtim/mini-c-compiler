@@ -1,18 +1,18 @@
 #include <iostream>
-
-// TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
+#include "codegen.h"
 
 int main() {
-    // TIP Press <shortcut actionId="RenameElement"/> when your caret is at the <b>lang</b> variable name to see how CLion can help you rename it.
-
-    constexpr auto lang = "C++";
-    std::cout << "Hello and welcome to " << lang << "!\n";
-
-    for (int i = 1; i <= 5; i++) {
-        // TIP Press <shortcut actionId="Debug"/> to start debugging your code. We have set one <icon src="AllIcons.Debugger.Db_set_breakpoint"/> breakpoint for you, but you can always add more by pressing <shortcut actionId="ToggleLineBreakpoint"/>.
-        std::cout << "i = " << i << std::endl;
-    }
-
+    std::string program = "int main() {\n"
+                          "return 42;\n"
+                          "}\n";
+    dsl::TokensData tokens_data;
+    dsl::ParserData parser_data;
+    dsl::SemaData sema_data;
+    dsl::CodegenData codegen_data;
+    dsl::lex(program, tokens_data);
+    dsl::parse(tokens_data, parser_data);
+    // dsl::sema(tokens_data, parser_data, sema_data);
+    std::string output_data;
+    dsl::codegen(tokens_data, parser_data, sema_data, codegen_data, output_data);
     return 0;
-    // TIP See CLion help at <a href="https://www.jetbrains.com/help/clion/">jetbrains.com/help/clion/</a>. Also, you can try interactive lessons for CLion by selecting 'Help | Learn IDE Features' from the main menu.
 }

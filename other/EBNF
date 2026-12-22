@@ -1,0 +1,44 @@
+(* grammar for the int-only C subset *)
+
+program        = { function } ;
+function       = type identifier "(" [ parameters ] ")" ( block | ";" ) ;   (* ";" = declaration only, e.g. int putchar(int c); *)
+parameters     = "void" | parameter { "," parameter } ;
+parameter      = type identifier ;
+
+block          = "{" { block_item } "}" ;
+block_item     = declaration | statement ;
+declaration    = type identifier [ "=" expression ] ";" ;
+
+statement      = "return" expression ";"
+               | "if" "(" expression ")" statement [ "else" statement ]
+               | "while" "(" expression ")" statement
+               | "for" "(" for_init [ expression ] ";" [ expression ] ")" statement
+               | "break" ";"
+               | "continue" ";"
+               | block
+               | [ expression ] ";" ;                       (* expression statement; ";" alone is an empty statement *)
+for_init       = declaration | [ expression ] ";" ;
+
+expression     = assignment ;
+assignment     = logical_or [ "=" assignment ] ;            (* right to left; sema checks the left side is a variable *)
+logical_or     = logical_and { "||" logical_and } ;
+logical_and    = bit_or      { "&&" bit_or } ;
+bit_or         = bit_xor     { "|"  bit_xor } ;
+bit_xor        = bit_and     { "^"  bit_and } ;
+bit_and        = equality    { "&"  equality } ;
+equality       = relational  { ( "==" | "!=" ) relational } ;
+relational     = shift       { ( "<" | ">" | "<=" | ">=" ) shift } ;
+shift          = additive    { ( "<<" | ">>" ) additive } ;
+additive       = multiplicative { ( "+" | "-" ) multiplicative } ;
+multiplicative = unary       { ( "*" | "/" | "%" ) unary } ;
+unary          = ( "-" | "+" | "!" | "~" | "++" | "--" ) unary   (* prefix, right to left *)
+               | postfix ;
+postfix        = primary { "(" [ arguments ] ")" | "++" | "--" } ; (* includes function call *)
+arguments      = expression { "," expression } ;
+primary        = integer | identifier | "(" expression ")" ;
+
+type           = "int" ;
+
+(* lexical rules, handled by the lexer *)
+identifier     = ( letter | "_" ) { letter | digit | "_" } ;
+integer        = digit { digit } ;
