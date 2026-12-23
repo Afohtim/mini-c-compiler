@@ -5,6 +5,7 @@
 #include <sstream>
 #include <unordered_set>
 #include <cassert>
+#include <array>
 
 
 namespace {
