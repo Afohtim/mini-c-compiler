@@ -9,6 +9,8 @@ namespace {
         const dsl::ParserData &parser_data;
         const dsl::SemaData &sema_data;
         std::string &output;
+        std::string top_item;
+        int current_temp = 0;
     };
 
     int lhs(const CodegenInfo &info, int ast_node) {
@@ -31,7 +33,19 @@ namespace {
         return {info.parser_data.children.begin() + lhs(info, ast_node), info.parser_data.children.begin() + rhs(info, ast_node)};
     }
 
+    dsl::ASTNodeType ast_type(const CodegenInfo &info, int ast_node) {
+        return info.parser_data.types[ast_node];
+    }
 
+    int identifier_sema_id(const CodegenInfo &info, int ast_node) {
+        // TODO implement after sema is done
+        return 0;
+    }
+
+    dsl::ASTNodeType identifier_sema_type(const CodegenInfo &info, int ast_node) {
+        // TODO implement after sema is done
+        return dsl::ASTNodeType::IntLiteral;
+    }
 
     std::string_view ir_type(dsl::ASTNodeType ast_node_type) {
         static const std::unordered_map<dsl::ASTNodeType, std::string_view> ir_types = {
@@ -47,52 +61,122 @@ namespace {
         return {};
     }
 
+    std::string_view ir_type(const CodegenInfo &info, int ast_node) {
+        if (info.parser_data.types[ast_node] == dsl::ASTNodeType::Identifier) {
+            return ir_type(identifier_sema_type(info, ast_node));
+        }
+        return ir_type(info.parser_data.types[ast_node]);
+    }
+
     void add_line(CodegenInfo &info, const std::string_view& text, int indent) {
         info.output.append(indent, '\t');
         info.output.append(text);
         info.output.push_back('\n');
     }
 
+
+
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent) {
-
-    }
-
-    bool codegen_return(CodegenInfo &info, int ast_node, int indent) {
-        switch (info.parser_data.types[info.parser_data.nodes[ast_node].left]) {
-            case dsl::ASTNodeType::IntLiteral: {
-                info.output.append(indent, '\t');
-                info.output.append("ret i32 ");
-                info.output.append(std::to_string(int_value(info, lhs(info, ast_node))));
-                info.output.push_back('\n');
+        switch (info.parser_data.types[ast_node]) {
+            case dsl::ASTNodeType::IntLiteral : {
+                info.top_item = std::to_string(int_value(info, ast_node));
                 return true;
             }
             case dsl::ASTNodeType::Identifier: {
+                info.output.append(indent, '\t');
+                info.output.append("%t");
+                info.output.append(std::to_string(info.current_temp));
+                info.output.append(" = load ");
+                info.output.append(ir_type(info, ast_node));
+                info.output.append(", ptr ");
 
-                // TODO implement
-                return false;
+                info.output.append("%");
+                info.output.append(name(info, ast_node));
+                info.output.append(".");
+                info.output.append(std::to_string(identifier_sema_id(info, ast_node)));
+                info.output.append(", align 4\n");
+
+
+                info.top_item.clear();
+                info.top_item.append("%t");
+                info.top_item.append(std::to_string(info.current_temp++));
+                return true;
             }
+            // TODO other   expressions
             default: return false;
         }
     }
 
-    bool codegen_block(CodegenInfo &info, int ast_node, int indent) {
-        for (int block_item : children(info, ast_node)) {
-            switch (info.parser_data.types[block_item]) {
-                case dsl::ASTNodeType::Return: {
-                    codegen_return(info, block_item, indent);
-                    return true;
-                }
-                case dsl::ASTNodeType::Declaration: {
-                    // TODO implement
-                    return false;
-                }
-                default: {
-                    return false;
-                }
+    bool codegen_return(CodegenInfo &info, int ast_node, int indent) {
 
+        bool ret = codegen_expression(info, lhs(info, ast_node), indent);
+        info.output.append(indent, '\t');
+        info.output.append("ret i32 ");
+        info.output.append(info.top_item);
+        info.output.push_back('\n');
+
+        return ret;
+    }
+
+    bool codegen_statement(CodegenInfo &info, int ast_node, int indent) {
+        switch (ast_type(info, ast_node)) {
+            case dsl::ASTNodeType::Return: {
+                return codegen_return(info, ast_node, indent);
+            }
+
+            default: return false;
+        }
+    }
+
+    bool codegen_declaration(CodegenInfo &info, int ast_node, int indent) {
+        info.output.append(indent, '\t');
+        info.output.append("%");
+        info.output.append(name(info, ast_node));
+        info.output.append(".");
+        info.output.append(std::to_string(identifier_sema_id(info, ast_node)));
+        info.output.append(" = alloca ");
+        info.output.append(ir_type(info, lhs(info, ast_node)));
+        info.output.append(", align 4\n");
+        bool return_val = true;
+        if (rhs(info, ast_node) != -1) {
+            return_val &= codegen_expression(info, rhs(info, ast_node), indent);
+        }
+
+        info.output.append(indent, '\t');
+        info.output.append("store ");
+        info.output.append(ir_type(info, lhs(info, ast_node)));
+        info.output.append(" ");
+        info.output.append(info.top_item);
+        info.output.append(", ptr %");
+        info.output.append(name(info, ast_node));
+        info.output.append(".");
+        info.output.append(std::to_string(identifier_sema_id(info, ast_node)));
+        info.output.append(", align 4\n");
+
+
+
+
+
+
+        return return_val;
+
+
+
+
+
+    }
+
+    bool codegen_block(CodegenInfo &info, int ast_node, int indent) {
+        bool ret = true;
+        for (int block_item : children(info, ast_node)) {
+            if (ast_type(info, block_item) == dsl::ASTNodeType::Declaration) {
+                ret &= codegen_declaration(info, block_item, indent);
+            }
+            else {
+                ret &= codegen_statement(info, block_item, indent);
             }
         }
-        return true;
+        return ret;
     }
 
     bool codegen_function(CodegenInfo &info, int ast_node, int indent) {

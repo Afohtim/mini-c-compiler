@@ -88,6 +88,7 @@ namespace dsl {
         NullptrKeyword,
 
         VoidKeyword,
+        TypesStart = VoidKeyword,
         BooleanKeyword,
         IntKeyword,
         ShortKeyword,
@@ -95,6 +96,7 @@ namespace dsl {
         FloatKeyword,
         DoubleKeyword,
         CharKeyword,
+        TypesEnd = CharKeyword,
 
         ForKeyword,
         WhileKeyword,

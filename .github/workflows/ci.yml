@@ -11,6 +11,7 @@ jobs:
           - { os: ubuntu-latest, cxx: clang++ }
           - { os: macos-latest, cxx: clang++ }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}

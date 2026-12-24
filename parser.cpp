@@ -112,8 +112,34 @@ namespace {
         return parse_expression(info);
     }
 
+    int parse_declaration(ParseInfo &info) {
+        int node_id = create_ast_node(info, dsl::ASTNodeType::Declaration);
+        // int scratch_ptr = info.parser_data.scratch_stack.size();
+        parse_type(info);
+        info.parser_data.nodes[node_id].left = info.parser_data.scratch_stack.back();
+        info.parser_data.scratch_stack.pop_back();
+
+        assert(current_token(info) == dsl::TokenType::Identifier);
+        info.parser_data.nodes[node_id].token_ref = info.current_token++;
+
+        if (current_token(info) == dsl::TokenType::Assign) {
+            info.current_token++;
+            parse_expression(info);
+            info.parser_data.nodes[node_id].right = info.parser_data.scratch_stack.back();
+            info.parser_data.scratch_stack.pop_back();
+            assert(current_token(info) == dsl::TokenType::Semicolon);
+            info.current_token++;
+        }
+        return node_id;
+    }
+
     int parse_block_item(ParseInfo &info) {
-        return parse_statement(info);
+        if (current_token(info) >= dsl::TokenType::TypesStart && current_token(info) <= dsl::TokenType::TypesEnd) {
+            return parse_declaration(info);
+        }
+        else {
+            return parse_statement(info);
+        }
     }
 
     int parse_block(ParseInfo &info) {
@@ -124,9 +150,9 @@ namespace {
         while (current_token(info) != dsl::TokenType::BraceClose
             && current_token(info) != dsl::TokenType::Eof) {
             parse_block_item(info);
-            connect_parent_child(info, node_id, scratch_ptr);
         }
         assert(current_token(info) == dsl::TokenType::BraceClose);
+        connect_parent_child(info, node_id, scratch_ptr);
         info.current_token++;
         return node_id;
     }

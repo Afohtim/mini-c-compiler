@@ -100,7 +100,7 @@ namespace {
             int id = tokens_info.identifier_id.size();
 
             auto [it, inserted] = tokens_info.identifier_id.try_emplace(lexeme, id);
-            id = it->second;
+            if (inserted) id = it->second;
 
             tokens_info.tokens_info.push_back(id);
             assert(id == tokens_info.identifiers.size());
