@@ -10,6 +10,7 @@ namespace {
         const dsl::SemaData &sema_data;
         std::string &output;
         std::string top_item;
+        std::string cache;
         int current_temp = 0;
     };
 
@@ -47,6 +48,11 @@ namespace {
         return dsl::ASTNodeType::IntLiteral;
     }
 
+    dsl::ASTNodeType binary_op_sema_type(const CodegenInfo &info, int ast_node) {
+        // TODO implement after sema is done
+        return dsl::ASTNodeType::IntLiteral;
+    }
+
     std::string_view ir_type(dsl::ASTNodeType ast_node_type) {
         static const std::unordered_map<dsl::ASTNodeType, std::string_view> ir_types = {
             {dsl::ASTNodeType::IntType, "i32"},
@@ -65,7 +71,17 @@ namespace {
         if (info.parser_data.types[ast_node] == dsl::ASTNodeType::Identifier) {
             return ir_type(identifier_sema_type(info, ast_node));
         }
+        if (static_cast<int>(info.parser_data.types[ast_node]) >= static_cast<int>(dsl::ASTNodeType::BinaryOpBegin) &&
+            static_cast<int>(info.parser_data.types[ast_node]) <= static_cast<int>(dsl::ASTNodeType::BinaryOpEnd)) {
+            return ir_type(binary_op_sema_type(info, ast_node));
+        }
         return ir_type(info.parser_data.types[ast_node]);
+    }
+
+    void save_top_item(CodegenInfo &info) {
+        info.top_item.clear();
+        info.top_item.append("%t");
+        info.top_item.append(std::to_string(info.current_temp++));
     }
 
     void add_line(CodegenInfo &info, const std::string_view& text, int indent) {
@@ -73,14 +89,113 @@ namespace {
         info.output.append(text);
         info.output.push_back('\n');
     }
+    bool codegen_expression(CodegenInfo &info, int ast_node, int indent);
 
+    bool codegen_binary_children(CodegenInfo &info, int ast_node, int indent) {
+        bool ret = true;
+        ret &= codegen_expression(info, lhs(info, ast_node), indent);
+        info.cache = info.top_item;
+        ret &= codegen_expression(info, rhs(info, ast_node), indent);
+        return ret;
+    }
 
+    bool codegen_binary(CodegenInfo &info, int ast_node, int indent) {
+        bool ret = true;
+        ret &= codegen_binary_children(info, ast_node, indent);
+        info.output.append(indent, '\t');
+        info.output.append("%t");
+        info.output.append(std::to_string(info.current_temp));
+        switch (info.parser_data.types[ast_node]) {
+            case dsl::ASTNodeType::Multiplication: {
+                info.output.append(" = mul ");
+                break;
+            }
+            case dsl::ASTNodeType::Division: {
+                info.output.append(" = sdiv ");
+                break;
+            }
+            case dsl::ASTNodeType::Modulo: {
+                info.output.append(" = srem ");
+                break;
+            }
+            case dsl::ASTNodeType::Plus: {
+                info.output.append(" = add ");
+                break;
+            }
+            case dsl::ASTNodeType::Minus: {
+                info.output.append(" = sub ");
+                break;
+            }
+            case dsl::ASTNodeType::BitwiseLeftShift: {
+                info.output.append(" = shl ");
+                break;
+            }
+            case dsl::ASTNodeType::BitwiseRightShift: {
+                info.output.append(" = ashr ");
+                break;
+            }
+            case dsl::ASTNodeType::GreaterThan: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::LessThan: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::GreaterThanEquals: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::LessThanEquals: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::Equals: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::NotEquals: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::BitwiseAnd: {
+                info.output.append(" = and ");
+                break;
+            }
+            case dsl::ASTNodeType::BitwiseXor: {
+                info.output.append(" = xor ");
+                break;
+            }
+            case dsl::ASTNodeType::BitwiseOr: {
+                info.output.append(" = or ");
+                break;
+            }
+            case dsl::ASTNodeType::And: {
+                return false;
+                break;
+            }
+            case dsl::ASTNodeType::Or: {
+                return false;
+                break;
+            }
+        }
+        info.output.append(ir_type(info, ast_node));
+        info.output.append(" ");
+        info.output.append(info.cache);
+        info.output.append(", ");
+        info.output.append(info.top_item);
+        info.output.append("\n");
+        save_top_item(info);
+        return ret;
+    }
 
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent) {
+        int ret = true;
         switch (info.parser_data.types[ast_node]) {
+
             case dsl::ASTNodeType::IntLiteral : {
                 info.top_item = std::to_string(int_value(info, ast_node));
-                return true;
+                return ret;
             }
             case dsl::ASTNodeType::Identifier: {
                 info.output.append(indent, '\t');
@@ -97,10 +212,29 @@ namespace {
                 info.output.append(", align 4\n");
 
 
-                info.top_item.clear();
-                info.top_item.append("%t");
-                info.top_item.append(std::to_string(info.current_temp++));
-                return true;
+                save_top_item(info);
+                return ret;
+            }
+            case dsl::ASTNodeType::Multiplication:
+            case dsl::ASTNodeType::Division:
+            case dsl::ASTNodeType::Modulo:
+            case dsl::ASTNodeType::Plus:
+            case dsl::ASTNodeType::Minus:
+            case dsl::ASTNodeType::BitwiseLeftShift:
+            case dsl::ASTNodeType::BitwiseRightShift:
+            case dsl::ASTNodeType::GreaterThan:
+            case dsl::ASTNodeType::LessThan:
+            case dsl::ASTNodeType::GreaterThanEquals:
+            case dsl::ASTNodeType::LessThanEquals:
+            case dsl::ASTNodeType::Equals:
+            case dsl::ASTNodeType::NotEquals:
+            case dsl::ASTNodeType::BitwiseAnd:
+            case dsl::ASTNodeType::BitwiseXor:
+            case dsl::ASTNodeType::BitwiseOr:
+            case dsl::ASTNodeType::And:
+            case dsl::ASTNodeType::Or:
+            {
+                return codegen_binary(info, ast_node, indent);
             }
             // TODO other   expressions
             default: return false;

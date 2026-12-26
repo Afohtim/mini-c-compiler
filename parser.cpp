@@ -8,6 +8,44 @@ namespace {
         dsl::ParserData &parser_data;
     };
 
+    struct BinaryOp {
+        int precedence;
+        dsl::ASTNodeType type;
+    };
+
+    BinaryOp precedence(dsl::TokenType type) {
+        using T = dsl::TokenType;
+        using N = dsl::ASTNodeType;
+
+        switch (type) {
+            case T::Star: return {10, N::Multiplication};
+            case T::Division: return {10, N::Division};
+            case T::Modulo: return {10, N::Modulo};
+
+            case T::Plus: return {9, N::Plus};
+            case T::Minus: return {9, N::Minus};
+
+            case T::BitwiseLeftShift: return {8, N::BitwiseLeftShift};
+            case T::BitwiseRightShift: return {8, N::BitwiseRightShift};
+
+            case T::LessThan: return {7, N::LessThan};
+            case T::GreaterThan: return {7, N::GreaterThan};
+            case T::LessThanEquals: return {7, N::LessThanEquals};
+            case T::GreaterThanEquals: return {7, N::GreaterThanEquals};
+
+            case T::Equals: return {6, N::Equals};
+            case T::NotEquals: return {6, N::NotEquals};
+
+            case T::Ampersand: return {5, N::BitwiseAnd};
+            case T::BitwiseXor: return {4, N::BitwiseXor};
+            case T::BitwiseOr: return {3, N::BitwiseOr};
+            case T::And: return {2, N::And};
+            case T::Or: return {1, N::Or};
+
+            default: return {.precedence = -1};
+        }
+    }
+
     int create_ast_node(const ParseInfo &info, dsl::ASTNodeType type) {
         int node_id = info.parser_data.nodes.size();
         info.parser_data.nodes.push_back({info.current_token});
@@ -78,9 +116,26 @@ namespace {
 
     }
 
-    int parse_binary_operator(ParseInfo &info) {
+    int parse_binary_operator(ParseInfo &info, int min_precedence = 0) {
         int left = parse_unary(info);
-        // TODO operator precedence climbing
+        auto [current_precedence, ast_type] = precedence(current_token(info));
+        while (current_precedence != -1) {
+            if (current_precedence >= min_precedence) {
+                info.parser_data.scratch_stack.pop_back();
+                int node = create_ast_node(info, ast_type);
+                info.current_token++;
+                info.parser_data.nodes[node].left = left;
+                info.parser_data.nodes[node].right = parse_binary_operator(info, current_precedence+1);
+                info.parser_data.scratch_stack.pop_back();
+                left = node;
+            }
+            else {
+                return left;
+            }
+            auto op = precedence(current_token(info));
+            current_precedence = op.precedence;
+            ast_type = op.type;
+        }
         return left;
     }
 

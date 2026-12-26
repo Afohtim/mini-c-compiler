@@ -13,6 +13,44 @@ namespace dsl {
         Declaration,
         Assignment,
         Return,
+
+        // Binary
+        Multiplication,
+        BinaryOpBegin=Multiplication,
+        Division,
+        Modulo,
+
+        Plus,
+        Minus,
+
+        BitwiseLeftShift,
+        BitwiseRightShift,
+
+        LessThan,
+        GreaterThan,
+        LessThanEquals,
+        GreaterThanEquals,
+
+        Equals,
+        NotEquals,
+
+        BitwiseAnd,
+        BitwiseXor,
+        BitwiseOr,
+
+        And,
+        Or,
+        BinaryOpEnd = Or,
+
+
+        // Unary
+
+        Not,
+        BitwiseNot,
+        PlusPlus,
+        MinusMinus,
+
+        // Primary
         Identifier,
         IntLiteral,
         IntType,

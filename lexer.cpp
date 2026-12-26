@@ -100,12 +100,17 @@ namespace {
             int id = tokens_info.identifier_id.size();
 
             auto [it, inserted] = tokens_info.identifier_id.try_emplace(lexeme, id);
-            if (inserted) id = it->second;
+            if (inserted) {
+                tokens_info.identifiers.push_back(lexeme);
+                assert(id + 1 == tokens_info.identifiers.size());
+            }
+            else {
+                id = it->second;
+                assert(id < tokens_info.identifiers.size());
+            }
 
-            tokens_info.tokens_info.push_back(id);
-            assert(id == tokens_info.identifiers.size());
-            tokens_info.identifiers.push_back(lexeme);
             tokens_info.tokens.push_back(dsl::TokenType::Identifier);
+            tokens_info.tokens_info.push_back(id);
         }
         else {
             tokens_info.tokens.push_back(keyword_id->second);
