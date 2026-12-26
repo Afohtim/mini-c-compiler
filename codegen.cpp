@@ -53,6 +53,12 @@ namespace {
         return dsl::ASTNodeType::IntLiteral;
     }
 
+    bool is_signed(const CodegenInfo &info, int ast_node) {
+        // TODO implement after sema is done
+        // only integers (signed) so far
+        return true;
+    }
+
     std::string_view ir_type(dsl::ASTNodeType ast_node_type) {
         static const std::unordered_map<dsl::ASTNodeType, std::string_view> ir_types = {
             {dsl::ASTNodeType::IntType, "i32"},
@@ -135,27 +141,47 @@ namespace {
                 break;
             }
             case dsl::ASTNodeType::GreaterThan: {
-                return false;
+                if (is_signed(info, ast_node)) {
+                    info.output.append(" = icmp sgt ");
+                }
+                else {
+                    info.output.append(" = icmp ugt ");
+                }
                 break;
             }
             case dsl::ASTNodeType::LessThan: {
-                return false;
+                if (is_signed(info, ast_node)) {
+                    info.output.append(" = icmp slt ");
+                }
+                else {
+                    info.output.append(" = icmp ult ");
+                }
                 break;
             }
             case dsl::ASTNodeType::GreaterThanEquals: {
-                return false;
+                if (is_signed(info, ast_node)) {
+                    info.output.append(" = icmp sge ");
+                }
+                else {
+                    info.output.append(" = icmp uge ");
+                }
                 break;
             }
             case dsl::ASTNodeType::LessThanEquals: {
-                return false;
+                if (is_signed(info, ast_node)) {
+                    info.output.append(" = icmp sle ");
+                }
+                else {
+                    info.output.append(" = icmp ule ");
+                }
                 break;
             }
             case dsl::ASTNodeType::Equals: {
-                return false;
+                info.output.append(" = icmp eq ");
                 break;
             }
             case dsl::ASTNodeType::NotEquals: {
-                return false;
+                info.output.append(" = icmp ne ");
                 break;
             }
             case dsl::ASTNodeType::BitwiseAnd: {
@@ -178,6 +204,7 @@ namespace {
                 return false;
                 break;
             }
+            default: return false;
         }
         info.output.append(ir_type(info, ast_node));
         info.output.append(" ");
@@ -185,6 +212,27 @@ namespace {
         info.output.append(", ");
         info.output.append(info.top_item);
         info.output.append("\n");
+
+        switch (info.parser_data.types[ast_node]) {
+            case dsl::ASTNodeType::GreaterThan:
+            case dsl::ASTNodeType::LessThan:
+            case dsl::ASTNodeType::GreaterThanEquals:
+            case dsl::ASTNodeType::LessThanEquals:
+            case dsl::ASTNodeType::Equals:
+            case dsl::ASTNodeType::NotEquals: {
+                if (binary_op_sema_type(info, ast_node) != dsl::ASTNodeType::BoolType) {
+                    info.output.append(indent, '\t');
+                    info.output.append("%t");
+                    info.output.append(std::to_string(info.current_temp + 1));
+                    info.output.append(" = zext i1 %t");
+                    info.output.append(std::to_string(info.current_temp++));
+                    info.output.append(" to ");
+                    info.output.append(ir_type(info, ast_node));
+                    info.output.append("\n");
+                }
+            }
+            default: {}
+        }
         save_top_item(info);
         return ret;
     }

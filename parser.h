@@ -54,6 +54,7 @@ namespace dsl {
         Identifier,
         IntLiteral,
         IntType,
+        BoolType,
     };
 
     struct ASTNode {
