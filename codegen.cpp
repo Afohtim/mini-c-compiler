@@ -10,7 +10,7 @@ namespace {
         const dsl::SemaData &sema_data;
         std::string &output;
         std::string top_item;
-        std::string cache;
+        // std::string cache;
         int current_temp = 0;
     };
 
@@ -97,17 +97,13 @@ namespace {
     }
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent);
 
-    bool codegen_binary_children(CodegenInfo &info, int ast_node, int indent) {
-        bool ret = true;
-        ret &= codegen_expression(info, lhs(info, ast_node), indent);
-        info.cache = info.top_item;
-        ret &= codegen_expression(info, rhs(info, ast_node), indent);
-        return ret;
-    }
 
     bool codegen_binary(CodegenInfo &info, int ast_node, int indent) {
         bool ret = true;
-        ret &= codegen_binary_children(info, ast_node, indent);
+        ret &= codegen_expression(info, lhs(info, ast_node), indent);
+        // TODO fix the string allocation
+        std::string cache = info.top_item;
+        ret &= codegen_expression(info, rhs(info, ast_node), indent);
         info.output.append(indent, '\t');
         info.output.append("%t");
         info.output.append(std::to_string(info.current_temp));
@@ -208,7 +204,7 @@ namespace {
         }
         info.output.append(ir_type(info, ast_node));
         info.output.append(" ");
-        info.output.append(info.cache);
+        info.output.append(cache);
         info.output.append(", ");
         info.output.append(info.top_item);
         info.output.append("\n");
@@ -284,7 +280,7 @@ namespace {
             {
                 return codegen_binary(info, ast_node, indent);
             }
-            // TODO other   expressions
+            // TODO other expressions
             default: return false;
         }
     }

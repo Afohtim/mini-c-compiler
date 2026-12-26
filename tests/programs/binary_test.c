@@ -6,5 +6,7 @@ int main() {
     int x = a1 + a2 * a3 + a4 / a2;
     int y = a3 - a2 - a1 + a3 % a2;
     int z = a1 | a1 ^ a1 & a1 >> a1 << a1;
-    return x - y & z;
+    int w = a1 + a2 * a3;
+    int xyz = a3 - a2 * a4;
+    return x - y & z + w * xyz;
 }
