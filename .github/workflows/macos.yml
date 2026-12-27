@@ -1,0 +1,15 @@
+name: macOS
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"      # Mondays at 5:23 UTC
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failures

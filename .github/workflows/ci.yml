@@ -9,7 +9,6 @@ jobs:
         include:
           - { os: ubuntu-latest, cxx: g++ }
           - { os: ubuntu-latest, cxx: clang++ }
-          - { os: macos-latest, cxx: clang++ }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
