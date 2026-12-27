@@ -8,6 +8,16 @@ namespace {
         dsl::ParserData &parser_data;
     };
 
+    enum class ParseReturnCode {
+        EmptyNode = 1,
+        WrongToken
+
+    };
+
+    int parse_return_code(ParseReturnCode code) {
+        return -static_cast<int>(code);
+    }
+
     struct BinaryOp {
         int precedence;
         dsl::ASTNodeType type;
@@ -22,8 +32,8 @@ namespace {
             case T::Division: return {10, N::Division};
             case T::Modulo: return {10, N::Modulo};
 
-            case T::Plus: return {9, N::Plus};
-            case T::Minus: return {9, N::Minus};
+            case T::Plus: return {9, N::BinaryPlus};
+            case T::Minus: return {9, N::BinaryMinus};
 
             case T::BitwiseLeftShift: return {8, N::BitwiseLeftShift};
             case T::BitwiseRightShift: return {8, N::BitwiseRightShift};
@@ -79,6 +89,13 @@ namespace {
         return info.tokens_info.tokens [info.current_token];
     }
 
+    bool expect_token(ParseInfo &info, dsl::TokenType token_type) {
+        assert(current_token(info) == token_type);
+        return true;
+    }
+
+    int parse_expression(ParseInfo &info);
+
     int parse_type(ParseInfo &info) {
         if (current_token(info) == dsl::TokenType::IntKeyword) {
             int node = create_ast_node(info, dsl::ASTNodeType::IntType);
@@ -101,6 +118,13 @@ namespace {
                 info.current_token++;
                 return node_id;
             }
+            case dsl::TokenType::ParenthesisOpen: {
+                info.current_token++;
+                int node_id = parse_expression(info);
+                expect_token(info, dsl::TokenType::ParenthesisClose);
+                info.current_token++;
+                return node_id;
+            }
             default: return -1;
         }
 
@@ -109,11 +133,45 @@ namespace {
         return -1;
     }
 
+    int parse_postfix(ParseInfo &info) {
+        return parse_primary(info);
+    }
+
 
     int parse_unary(ParseInfo &info) {
-        // TODO actually parse unary
-        return parse_primary(info);
+        int node;
+        switch (current_token(info)) {
+            case dsl::TokenType::Plus: {
+                node = create_ast_node(info, dsl::ASTNodeType::UnaryPlus);
+                break;
 
+            }
+            case dsl::TokenType::Minus: {
+                node = create_ast_node(info, dsl::ASTNodeType::UnaryMinus);
+                break;
+            }
+            case dsl::TokenType::Not: {
+                node = create_ast_node(info, dsl::ASTNodeType::Not);
+                break;
+            }
+            case dsl::TokenType::BitwiseNot: {
+                node = create_ast_node(info, dsl::ASTNodeType::BitwiseNot);
+                break;
+            }
+            case dsl::TokenType::PlusPlus: {
+                node = create_ast_node(info, dsl::ASTNodeType::PrefixPlusPlus);
+                break;
+            }
+            case dsl::TokenType::MinusMinus: {
+                node = create_ast_node(info, dsl::ASTNodeType::PrefixMinusMinus);
+                break;
+            }
+            default: {
+                return parse_postfix(info);
+            }
+        }
+        info.parser_data.nodes[node].left = parse_unary(info);
+        return node;
     }
 
     int parse_binary_operator(ParseInfo &info, int min_precedence = 0) {
@@ -140,8 +198,20 @@ namespace {
     }
 
     int parse_assignment(ParseInfo &info) {
-        return parse_binary_operator(info);
-        // TODO assignment
+        // TODO works for int only right now. will need change when the lvalues gonna be
+        int lnode =  parse_binary_operator(info);
+        if (current_token(info) == dsl::TokenType::Assign) {
+            info.parser_data.scratch_stack.pop_back();
+            int node = create_ast_node(info, dsl::ASTNodeType::Assignment);
+            info.parser_data.nodes[node].left = lnode;
+            info.current_token++;
+            info.parser_data.nodes[node].right = parse_assignment(info);
+            return node;
+
+        }
+        else {
+            return lnode;
+        }
     }
 
     int parse_expression(ParseInfo &info) {
@@ -155,7 +225,7 @@ namespace {
             info.current_token++;
             parse_expression(info);
             // TODO handle it somehow?
-            assert(current_token(info) == dsl::TokenType::Semicolon);
+            expect_token(info, dsl::TokenType::Semicolon);
             info.current_token++;
 
             info.parser_data.nodes[node_id].left = info.parser_data.scratch_stack.back();
@@ -163,18 +233,24 @@ namespace {
 
             return node_id;
         }
-        // TODO check if this is correct
-        return parse_expression(info);
+        else {
+            int node = parse_return_code(ParseReturnCode::EmptyNode);
+            if (current_token(info) != dsl::TokenType::Semicolon)
+                node = parse_expression(info);
+            expect_token(info, dsl::TokenType::Semicolon);
+            info.current_token++;
+            return node;
+        }
+
     }
 
     int parse_declaration(ParseInfo &info) {
         int node_id = create_ast_node(info, dsl::ASTNodeType::Declaration);
-        // int scratch_ptr = info.parser_data.scratch_stack.size();
         parse_type(info);
         info.parser_data.nodes[node_id].left = info.parser_data.scratch_stack.back();
         info.parser_data.scratch_stack.pop_back();
 
-        assert(current_token(info) == dsl::TokenType::Identifier);
+        expect_token(info, dsl::TokenType::Identifier);
         info.parser_data.nodes[node_id].token_ref = info.current_token++;
 
         if (current_token(info) == dsl::TokenType::Assign) {
@@ -182,9 +258,9 @@ namespace {
             parse_expression(info);
             info.parser_data.nodes[node_id].right = info.parser_data.scratch_stack.back();
             info.parser_data.scratch_stack.pop_back();
-            assert(current_token(info) == dsl::TokenType::Semicolon);
-            info.current_token++;
         }
+        expect_token(info, dsl::TokenType::Semicolon);
+        info.current_token++;
         return node_id;
     }
 
@@ -198,7 +274,7 @@ namespace {
     }
 
     int parse_block(ParseInfo &info) {
-        assert(current_token(info) == dsl::TokenType::BraceOpen);
+        expect_token(info, dsl::TokenType::BraceOpen);
         int node_id = create_ast_node(info, dsl::ASTNodeType::Block);
         int scratch_ptr = info.parser_data.scratch_stack.size();
         info.current_token++;
@@ -206,7 +282,7 @@ namespace {
             && current_token(info) != dsl::TokenType::Eof) {
             parse_block_item(info);
         }
-        assert(current_token(info) == dsl::TokenType::BraceClose);
+        expect_token(info, dsl::TokenType::BraceClose);
         connect_parent_child(info, node_id, scratch_ptr);
         info.current_token++;
         return node_id;
@@ -216,14 +292,14 @@ namespace {
         int node_id = create_ast_node(info, dsl::ASTNodeType::Function);
         int scratch_ptr = info.parser_data.scratch_stack.size();
         parse_type(info);
-        assert(current_token(info) == dsl::TokenType::Identifier);
+        expect_token(info, dsl::TokenType::Identifier);
         info.parser_data.nodes[node_id].token_ref = info.current_token;
         info.current_token++;
 
-        assert(current_token(info) == dsl::TokenType::ParenthesisOpen);
+        expect_token(info, dsl::TokenType::ParenthesisOpen);
         info.current_token++;
         // TODO parse function parameters
-        assert(current_token(info) == dsl::TokenType::ParenthesisClose);
+        expect_token(info, dsl::TokenType::ParenthesisClose);
         info.current_token++;
 
         if(current_token(info) == dsl::TokenType::BraceOpen) {

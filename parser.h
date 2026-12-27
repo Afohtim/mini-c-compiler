@@ -20,8 +20,8 @@ namespace dsl {
         Division,
         Modulo,
 
-        Plus,
-        Minus,
+        BinaryPlus,
+        BinaryMinus,
 
         BitwiseLeftShift,
         BitwiseRightShift,
@@ -41,14 +41,16 @@ namespace dsl {
         And,
         Or,
         BinaryOpEnd = Or,
-
-
         // Unary
 
+        UnaryPlus,
+        UnaryMinus,
         Not,
         BitwiseNot,
-        PlusPlus,
-        MinusMinus,
+        PrefixPlusPlus,
+        PrefixMinusMinus,
+        PostfixPlusPlus,
+        PostfixMinusMinus,
 
         // Primary
         Identifier,
