@@ -3,6 +3,8 @@ build/
 .idea/
 .DS_Store
 
+tests/programs/not_implemented
+
 *.o
 *.ll
 *.s

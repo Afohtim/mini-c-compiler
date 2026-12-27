@@ -49,7 +49,7 @@ namespace {
         return dsl::ASTNodeType::IntLiteral;
     }
 
-    dsl::ASTNodeType binary_op_sema_type(const CodegenInfo &info, int ast_node) {
+    dsl::ASTNodeType op_sema_type(const CodegenInfo &info, int ast_node) {
         // TODO implement after sema is done
         return dsl::ASTNodeType::IntLiteral;
     }
@@ -78,10 +78,12 @@ namespace {
         if (info.parser_data.types[ast_node] == dsl::ASTNodeType::Identifier) {
             return ir_type(identifier_sema_type(info, ast_node));
         }
-        if (static_cast<int>(info.parser_data.types[ast_node]) >= static_cast<int>(dsl::ASTNodeType::BinaryOpBegin) &&
-            static_cast<int>(info.parser_data.types[ast_node]) <= static_cast<int>(dsl::ASTNodeType::BinaryOpEnd)) {
-            return ir_type(binary_op_sema_type(info, ast_node));
-        }
+        if ((static_cast<int>(info.parser_data.types[ast_node]) >= static_cast<int>(dsl::ASTNodeType::BinaryOpBegin) &&
+            static_cast<int>(info.parser_data.types[ast_node]) <= static_cast<int>(dsl::ASTNodeType::BinaryOpEnd)) ||
+            (static_cast<int>(info.parser_data.types[ast_node]) >= static_cast<int>(dsl::ASTNodeType::UnaryOpBegin) &&
+            static_cast<int>(info.parser_data.types[ast_node]) <= static_cast<int>(dsl::ASTNodeType::UnaryOpEnd))) {
+            return ir_type(op_sema_type(info, ast_node));
+            }
         return ir_type(info.parser_data.types[ast_node]);
     }
 
@@ -98,9 +100,81 @@ namespace {
     }
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent);
 
+    bool int_to_bool(CodegenInfo &info, int ast_node, int indent) {
+        info.output.append(indent, '\t');
+        info.output.append("%t");
+        info.output.append(std::to_string(info.current_temp));
+        info.output.append(" = icmp ne ");
+        // TODO not sure if this is right but it's int only subset right now
+        info.output.append(ir_type(info, ast_node));
+        info.output.append(" ");
+        info.output.append(info.top_item);
+        info.output.append(", 0\n");
+        save_top_item(info);
+        return true;
+    }
+
     bool codegen_unary(CodegenInfo &info, int ast_node, int indent) {
         bool ret = true;
+        ret &= codegen_expression(info, lhs(info, ast_node), indent);
 
+        if (info.parser_data.types[ast_node] == dsl::ASTNodeType::UnaryPlus) {
+            return ret;
+        }
+
+        switch (info.parser_data.types[ast_node]) {
+            case dsl::ASTNodeType::UnaryMinus: {
+                info.output.append(indent, '\t');
+                info.output.append("%t");
+                info.output.append(std::to_string(info.current_temp));
+                info.output.append(" = sub ");
+                // info.output.append("nsw ");
+                info.output.append(ir_type(info, ast_node));
+                info.output.append(" 0, ");
+                info.output.append(info.top_item);
+                info.output.append("\n");
+                break;
+            }
+            case dsl::ASTNodeType::Not: {
+                ret &= int_to_bool(info, ast_node, indent);
+                info.output.append(indent, '\t');
+                info.output.append("%t");
+                info.output.append(std::to_string(info.current_temp));
+                info.output.append(" = xor i1 ");
+                info.output.append(info.top_item);
+                info.output.append(", true\n");
+
+                save_top_item(info);
+
+                info.output.append(indent, '\t');
+                info.output.append("%t");
+                info.output.append(std::to_string(info.current_temp));
+                info.output.append(" = zext i1 ");
+                info.output.append(info.top_item);
+                info.output.append(" to ");
+                info.output.append(ir_type(info, ast_node));
+                info.output.append("\n");
+                break;
+
+            }
+            case dsl::ASTNodeType::BitwiseNot: {
+                info.output.append(indent, '\t');
+                info.output.append("%t");
+                info.output.append(std::to_string(info.current_temp));
+                info.output.append(" = xor ");
+                info.output.append(ir_type(info, ast_node));
+                info.output.append(" ");
+                info.output.append(info.top_item);
+                info.output.append(", -1\n");
+                break;
+            }
+            case dsl::ASTNodeType::PrefixPlusPlus:
+            case dsl::ASTNodeType::PrefixMinusMinus:
+            case dsl::ASTNodeType::PostfixPlusPlus:
+            case dsl::ASTNodeType::PostfixMinusMinus: { return false; }
+            default: return false;
+        }
+        save_top_item(info);
         return ret;
     }
 
@@ -292,7 +366,9 @@ namespace {
             case dsl::ASTNodeType::Or: {
                 return codegen_binary(info, ast_node, indent);
             }
-            case dsl::ASTNodeType::UnaryPlus:
+            case dsl::ASTNodeType::UnaryPlus: {
+                return codegen_expression(info,lhs(info, ast_node), indent);
+            }
             case dsl::ASTNodeType::UnaryMinus:
             case dsl::ASTNodeType::Not:
             case dsl::ASTNodeType::BitwiseNot:

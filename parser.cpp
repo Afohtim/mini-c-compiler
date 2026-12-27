@@ -139,30 +139,36 @@ namespace {
 
 
     int parse_unary(ParseInfo &info) {
-        int node;
+        int node = parse_return_code(ParseReturnCode::EmptyNode);
         switch (current_token(info)) {
             case dsl::TokenType::Plus: {
+                info.current_token++;
                 node = create_ast_node(info, dsl::ASTNodeType::UnaryPlus);
                 break;
 
             }
             case dsl::TokenType::Minus: {
+                info.current_token++;
                 node = create_ast_node(info, dsl::ASTNodeType::UnaryMinus);
                 break;
             }
             case dsl::TokenType::Not: {
+                info.current_token++;
                 node = create_ast_node(info, dsl::ASTNodeType::Not);
                 break;
             }
             case dsl::TokenType::BitwiseNot: {
+                info.current_token++;
                 node = create_ast_node(info, dsl::ASTNodeType::BitwiseNot);
                 break;
             }
             case dsl::TokenType::PlusPlus: {
+                info.current_token++;
                 node = create_ast_node(info, dsl::ASTNodeType::PrefixPlusPlus);
                 break;
             }
             case dsl::TokenType::MinusMinus: {
+                info.current_token++;
                 node = create_ast_node(info, dsl::ASTNodeType::PrefixMinusMinus);
                 break;
             }
@@ -171,6 +177,7 @@ namespace {
             }
         }
         info.parser_data.nodes[node].left = parse_unary(info);
+        info.parser_data.scratch_stack.pop_back();
         return node;
     }
 

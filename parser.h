@@ -44,6 +44,7 @@ namespace dsl {
         // Unary
 
         UnaryPlus,
+        UnaryOpBegin=UnaryPlus,
         UnaryMinus,
         Not,
         BitwiseNot,
@@ -51,6 +52,7 @@ namespace dsl {
         PrefixMinusMinus,
         PostfixPlusPlus,
         PostfixMinusMinus,
+        UnaryOpEnd=PostfixMinusMinus,
 
         // Primary
         Identifier,
