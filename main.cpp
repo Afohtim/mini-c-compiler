@@ -22,7 +22,9 @@ int main(int argc, char** argv) {
     dsl::parse(tokens_data, parser_data);
     // dsl::sema(tokens_data, parser_data, sema_data);
     std::string output_data;
-    dsl::codegen(tokens_data, parser_data, sema_data, codegen_data, output_data);
+    if (!dsl::codegen(tokens_data, parser_data, sema_data, codegen_data, output_data)) {
+        return 1;
+    }
     output << output_data;
     return 0;
 }

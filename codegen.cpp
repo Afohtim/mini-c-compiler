@@ -1,6 +1,7 @@
 #include "codegen.h"
 #include <cassert>
 #include <span>
+#include <unistd.h>
 
 
 namespace {
@@ -437,9 +438,9 @@ namespace {
         info.output.append(" = alloca ");
         info.output.append(ir_type(info, lhs(info, ast_node)));
         info.output.append(", align 4\n");
-        bool return_val = true;
+        bool ret = true;
         if (rhs(info, ast_node) != -1) {
-            return_val &= codegen_expression(info, rhs(info, ast_node), indent);
+            ret &= codegen_expression(info, rhs(info, ast_node), indent);
             info.output.append(indent, '\t');
             info.output.append("store ");
             info.output.append(ir_type(info, lhs(info, ast_node)));
@@ -451,7 +452,7 @@ namespace {
             info.output.append(std::to_string(identifier_sema_id(info, ast_node)));
             info.output.append(", align 4\n");
         }
-        return return_val;
+        return ret;
     }
 
     bool codegen_block(CodegenInfo &info, int ast_node, int indent) {
@@ -484,9 +485,10 @@ namespace {
         info.output.append(name(info, ast_node));
         info.output.append("() {\n");
         children(info, ast_node)[1];
-        codegen_block(info, children(info, ast_node)[1], indent + 1);
+        bool ret = true;
+        ret &= codegen_block(info, children(info, ast_node)[1], indent + 1);
         info.output.append("}\n");
-        return true;
+        return ret;
     }
 
 }
@@ -495,9 +497,10 @@ bool dsl::codegen(TokensData &tokens_data, ParserData &parser_data, SemaData &se
     assert(parser_data.types[0] == ASTNodeType::Program);
     CodegenInfo info(tokens_data, parser_data, sema_data, output);
     auto& ast = info.parser_data;
+    bool ret = true;
     for (int function : children(info, 0)) {
         if (ast.types[function] == ASTNodeType::Function)
-            codegen_function(info, function, 0);
+            ret &= codegen_function(info, function, 0);
         else {
             // TODO exception
             return false;
