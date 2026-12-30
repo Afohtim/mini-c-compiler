@@ -16,6 +16,7 @@ namespace {
         int current_temp = 0;
         int current_label = 0;
         std::string top_label;
+        std::vector<int> loops_stack;
     };
 
     int lhs(const CodegenInfo &info, int ast_node) {
@@ -336,66 +337,82 @@ namespace {
     bool codegen_logical(CodegenInfo &info, int ast_node, int indent) {
         int label = info.current_label++;
         bool ret = true;
-        switch (info.parser_data.types[ast_node]) {
+        auto node_type = info.parser_data.types[ast_node];
+        // TODO fix another string generation here
+        std::string phi;
+        ret &= codegen_expression(info, lhs(info, ast_node), indent);
+        switch (node_type) {
             case dsl::ASTNodeType::And: {
-                // TODO fix another string generation here
-                ret &= codegen_expression(info, lhs(info, ast_node), indent);
-                std::string phi = "phi i1 [ false, %" + info.top_label + "], [ ";
-                ret &= int_to_bool(info, indent);
-                info.output.append(indent, '\t');
-                info.output.append("br i1 ");
-                info.output.append(info.top_item);
-                info.output.append(", label %and_rhs" + std::to_string(label) + ", label %and_exit" + std::to_string(label) + "\n");
-                ret &= codegen_label(info, "and_rhs" + std::to_string(label));
-                ret &= codegen_expression(info, rhs(info, ast_node), indent);
-                int_to_bool(info, indent);
-
-                info.output.append(indent, '\t');
-                info.output.append("br label %and_exit" + std::to_string(label) + "\n");
-                std::string prev_label = info.top_label;
-                ret &= codegen_label(info, "and_exit" + std::to_string(label));
-
-                info.output.append(indent, '\t');
-                info.output.append("%t" + std::to_string(info.current_temp) + " = ");
-                info.output.append(phi);
-                info.output.append(info.top_item);
-                info.output.append(", %" + prev_label + " ]\n");
-                save_top_item(info);
-
-                bool_to_int(info, indent);
-
-                return ret;
+                phi = "phi i1 [ false, %" + info.top_label + "], [ ";
+                break;
             }
             case dsl::ASTNodeType::Or: {
-                // TODO fix another string generation here
-                ret &= codegen_expression(info, lhs(info, ast_node), indent);
-                std::string phi = "phi i1 [ true, %" + info.top_label + "], [ ";
-                ret &= int_to_bool(info, indent);
-                info.output.append(indent, '\t');
-                info.output.append("br i1 ");
-                info.output.append(info.top_item);
-                info.output.append(", label %or_exit" + std::to_string(label) + ", label %or_rhs" + std::to_string(label) + "\n");
-                ret &= codegen_label(info, "or_rhs" + std::to_string(label));
-                ret &= codegen_expression(info, rhs(info, ast_node), indent);
-                int_to_bool(info, indent);
-
-                info.output.append(indent, '\t');
-                info.output.append("br label %or_exit" + std::to_string(label) + "\n");
-                std::string prev_label = info.top_label;
-                ret &= codegen_label(info, "or_exit" + std::to_string(label));
-
-                info.output.append(indent, '\t');
-                info.output.append("%t" + std::to_string(info.current_temp) + " = ");
-                info.output.append(phi);
-                info.output.append(info.top_item);
-                info.output.append(", %" + prev_label + " ]\n");
-                save_top_item(info);
-
-                bool_to_int(info, indent);
-
-                return ret;
+                phi = "phi i1 [ true, %" + info.top_label + "], [ ";
+                break;
             }
         }
+
+        ret &= int_to_bool(info, indent);
+
+        info.output.append(indent, '\t');
+        info.output.append("br i1 ");
+        info.output.append(info.top_item);
+
+        switch (node_type) {
+            case dsl::ASTNodeType::And: {
+                info.output.append(", label %and_rhs" + std::to_string(label) + ", label %and_exit" + std::to_string(label) + "\n");
+
+                ret &= codegen_label(info, "and_rhs" + std::to_string(label));
+                break;
+            }
+            case dsl::ASTNodeType::Or: {
+                info.output.append(", label %or_exit" + std::to_string(label) + ", label %or_rhs" + std::to_string(label) + "\n");
+
+                ret &= codegen_label(info, "or_rhs" + std::to_string(label));
+                break;
+            }
+        }
+
+        ret &= codegen_expression(info, rhs(info, ast_node), indent);
+        int_to_bool(info, indent);
+
+        info.output.append(indent, '\t');
+
+        switch (node_type) {
+            case dsl::ASTNodeType::And: {
+                info.output.append("br label %and_exit" + std::to_string(label) + "\n");
+                break;
+            }
+            case dsl::ASTNodeType::Or: {
+                info.output.append("br label %or_exit" + std::to_string(label) + "\n");
+                break;
+            }
+        }
+
+        std::string prev_label = info.top_label;
+
+        switch (node_type) {
+            case dsl::ASTNodeType::And: {
+                ret &= codegen_label(info, "and_exit" + std::to_string(label));
+                break;
+            }
+            case dsl::ASTNodeType::Or: {
+                ret &= codegen_label(info, "or_exit" + std::to_string(label));
+                break;
+            }
+        }
+
+        info.output.append(indent, '\t');
+        info.output.append("%t" + std::to_string(info.current_temp) + " = ");
+        info.output.append(phi);
+        info.output.append(info.top_item);
+        info.output.append(", %" + prev_label + " ]\n");
+        save_top_item(info);
+
+        bool_to_int(info, indent);
+
+        return ret;
+
     }
 
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent) {
@@ -476,6 +493,43 @@ namespace {
         return ret;
     }
 
+    bool codegen_statement(CodegenInfo &info, int ast_node, int indent);
+
+    bool codegen_if(CodegenInfo &info, int ast_node, int indent) {
+        bool ret = true;
+        auto if_children = children(info, ast_node);
+        int label = info.current_label++;
+        ret &= codegen_expression(info, if_children[0], indent);
+        ret &= int_to_bool(info, indent);
+
+        info.output.append(indent, '\t');
+        info.output.append("br i1 ");
+        info.output.append(info.top_item);
+        info.output.append(", label %if_body" + std::to_string(label) + ", label %if_else" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "if_body" + std::to_string(label));
+
+        ret &= codegen_statement(info, if_children[1], indent);
+
+        info.output.append(indent, '\t');
+        info.output.append("br label %if_exit" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "if_else" + std::to_string(label));
+
+        if (if_children.size() > 2) {
+            ret &= codegen_statement(info, if_children[2], indent);
+        }
+
+        info.output.append(indent, '\t');
+        info.output.append("br label %if_exit" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "if_exit" + std::to_string(label));
+
+        return ret;
+
+
+    }
+
     bool codegen_assignment(CodegenInfo &info, int ast_node, int indent) {
         bool ret = true;
         ret &= codegen_expression(info, rhs(info, ast_node), indent);
@@ -497,10 +551,22 @@ namespace {
 
     }
 
+    bool codegen_block(CodegenInfo &info, int ast_node, int indent);
+
     bool codegen_statement(CodegenInfo &info, int ast_node, int indent) {
+        if (ast_node == -1) {
+            // empty statement
+            return true;
+        }
         switch (ast_type(info, ast_node)) {
             case dsl::ASTNodeType::Return: {
                 return codegen_return(info, ast_node, indent);
+            }
+            case dsl::ASTNodeType::If: {
+                return codegen_if(info, ast_node, indent);
+            }
+            case dsl::ASTNodeType::Block: {
+                return codegen_block(info, ast_node, indent);
             }
             case dsl::ASTNodeType::Assignment: {
                 return codegen_assignment(info, ast_node, indent);

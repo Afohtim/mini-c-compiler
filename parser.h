@@ -13,6 +13,9 @@ namespace dsl {
         Declaration,
         Assignment,
         Return,
+        If,
+        While,
+        For,
 
         // Binary
         Multiplication,

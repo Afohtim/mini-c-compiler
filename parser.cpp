@@ -90,6 +90,7 @@ namespace {
     }
 
     bool expect_token(ParseInfo &info, dsl::TokenType token_type) {
+        // TODO add the wrong token handling
         assert(current_token(info) == token_type);
         return true;
     }
@@ -221,27 +222,51 @@ namespace {
         return parse_assignment(info);
     }
 
+    int parse_block(ParseInfo &info);
+
     int parse_statement(ParseInfo &info) {
-        if (current_token(info) == dsl::TokenType::ReturnKeyword) {
-            int node_id = create_ast_node(info, dsl::ASTNodeType::Return);
-            info.current_token++;
-            int expr_node = parse_expression(info);
-            // TODO handle it somehow?
-            expect_token(info, dsl::TokenType::Semicolon);
-            info.current_token++;
+        switch (current_token(info)) {
+            case dsl::TokenType::IfKeyword: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::If);
+                int scratch_ptr = info.parser_data.scratch_stack.size();
+                info.current_token++;
+                expect_token(info, dsl::TokenType::ParenthesisOpen);
+                info.current_token++;
+                info.parser_data.scratch_stack.push_back(parse_expression(info));
+                expect_token(info, dsl::TokenType::ParenthesisClose);
+                info.current_token++;
+                info.parser_data.scratch_stack.push_back(parse_statement(info));
+                if (current_token(info) == dsl::TokenType::ElseKeyword) {
+                    info.current_token++;
+                    info.parser_data.scratch_stack.push_back(parse_statement(info));
+                }
+                connect_parent_child(info, node_id, scratch_ptr);
+                return node_id;
+            }
+            case dsl::TokenType::BraceOpen : {
+                return parse_block(info);
+            }
+            case dsl::TokenType::ReturnKeyword: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::Return);
+                info.current_token++;
+                int expr_node = parse_expression(info);
+                expect_token(info, dsl::TokenType::Semicolon);
+                info.current_token++;
 
-            info.parser_data.nodes[node_id].left = expr_node;
+                info.parser_data.nodes[node_id].left = expr_node;
 
-            return node_id;
+                return node_id;
+            }
+            default: {
+                int node = parse_return_code(ParseReturnCode::EmptyNode);
+                if (current_token(info) != dsl::TokenType::Semicolon)
+                    node = parse_expression(info);
+                expect_token(info, dsl::TokenType::Semicolon);
+                info.current_token++;
+                return node;
+            }
         }
-        else {
-            int node = parse_return_code(ParseReturnCode::EmptyNode);
-            if (current_token(info) != dsl::TokenType::Semicolon)
-                node = parse_expression(info);
-            expect_token(info, dsl::TokenType::Semicolon);
-            info.current_token++;
-            return node;
-        }
+
 
     }
 
