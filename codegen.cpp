@@ -107,6 +107,7 @@ namespace {
     bool codegen_label(CodegenInfo &info, const std::string &label) {
         info.output.append(label+":\n");
         info.top_label = label;
+        return true;
     }
 
     bool int_to_bool(CodegenInfo &info, int indent) {
