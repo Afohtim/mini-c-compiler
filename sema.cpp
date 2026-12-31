@@ -49,6 +49,8 @@ namespace {
     }
 
     dsl::ASTNodeType ast_type(const SemaInfo &info, int ast_node) {
+        assert(ast_node >= 0);
+        assert(ast_node < info.parser_data.types.size());
         return info.parser_data.types[ast_node];
     }
 
@@ -69,6 +71,10 @@ namespace {
 
     bool sema_expression(SemaInfo &info, int ast_node) {
         bool ret = true;
+        if (ast_node == -1) {
+            // empty expression
+            return true;
+        }
         switch (ast_type(info, ast_node)) {
             case dsl::ASTNodeType::IntLiteral: {
                 info.sema_data.types[ast_node] = dsl::SemaType::Int32;
@@ -141,7 +147,8 @@ namespace {
         ret &= sema_type(info, lhs(info, ast_node));
         info.sema_data.types[ast_node] = info.sema_data.types[lhs(info, ast_node)];
 
-        ret &= sema_expression(info, rhs(info, ast_node));
+        if (rhs(info, ast_node) != -1)
+            ret &= sema_expression(info, rhs(info, ast_node));
         info.sema_data.types[ast_node] = dsl::SemaType::Void;
 
         return ret;
