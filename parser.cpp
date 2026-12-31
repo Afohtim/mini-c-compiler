@@ -1,5 +1,6 @@
 #include "parser.h"
 #include <cassert>
+#include <stdint.h>
 // TODO change asserts to some kind of error handling
 namespace {
     struct ParseInfo {
@@ -8,8 +9,8 @@ namespace {
         dsl::ParserData &parser_data;
     };
 
-    enum class ParseReturnCode {
-        EmptyNode = 1,
+    enum class ParseReturnCode : uint8_t {
+        EmptyNode = 1,  
         WrongToken,
     };
 

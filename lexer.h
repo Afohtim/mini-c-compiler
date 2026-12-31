@@ -6,6 +6,7 @@
 #include <utility>
 #include <map>
 #include <unordered_map>
+#include <stdint.h>
 
 namespace dsl {
 

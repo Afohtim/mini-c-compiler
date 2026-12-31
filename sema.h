@@ -2,6 +2,7 @@
 #define DSL_SEMA_H
 
 #include "parser.h"
+#include <stdint.h>
 
 namespace dsl {
 
