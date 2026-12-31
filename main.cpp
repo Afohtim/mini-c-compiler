@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
     dsl::CodegenData codegen_data;
     dsl::lex(program, tokens_data);
     dsl::parse(tokens_data, parser_data);
-    // dsl::sema(tokens_data, parser_data, sema_data);
+    dsl::sema(tokens_data, parser_data, sema_data);
     std::string output_data;
     if (!dsl::codegen(tokens_data, parser_data, sema_data, codegen_data, output_data)) {
         return 1;

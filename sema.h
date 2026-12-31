@@ -4,11 +4,26 @@
 #include "parser.h"
 
 namespace dsl {
-    struct SemaData {
 
+    enum class TypeInfo : uint8_t {
+        Signed,
+        Unsigned,
     };
 
-    bool sema(TokensData &tokens_info, ParserData &parser_data, SemaData &sema_data);
+    enum class SemaType : uint8_t {
+        Void,
+        Int8,
+        Int32,
+        Int64,
+        Pointer
+    };
+
+    struct SemaData {
+        std::vector<SemaType> types;
+        std::vector<int> id;
+    };
+
+    bool sema(TokensData &tokens_data, ParserData &parser_data, SemaData &sema_data);
 }
 
 

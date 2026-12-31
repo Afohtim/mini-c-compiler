@@ -4,5 +4,8 @@ int main() {
     int y;
     y = x + 7;
     x = 4;
-    return x + y;
+    int z = 0;
+
+    int zz = 2;
+    return x + y + zz + z;
 }

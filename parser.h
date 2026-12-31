@@ -6,7 +6,7 @@
 
 
 namespace dsl {
-    enum class ASTNodeType : short {
+    enum class ASTNodeType : uint8_t {
         Program,
         Function,
         Block,

@@ -44,18 +44,15 @@ namespace {
     }
 
     int identifier_sema_id(const CodegenInfo &info, int ast_node) {
-        // TODO implement after sema is done
-        return 0;
+        return info.sema_data.id[ast_node];
     }
 
-    dsl::ASTNodeType identifier_sema_type(const CodegenInfo &info, int ast_node) {
-        // TODO implement after sema is done
-        return dsl::ASTNodeType::IntLiteral;
+    dsl::SemaType identifier_sema_type(const CodegenInfo &info, int ast_node) {
+        return info.sema_data.types[ast_node];
     }
 
-    dsl::ASTNodeType op_sema_type(const CodegenInfo &info, int ast_node) {
-        // TODO implement after sema is done
-        return dsl::ASTNodeType::IntLiteral;
+    dsl::SemaType op_sema_type(const CodegenInfo &info, int ast_node) {
+        return info.sema_data.types[ast_node];
     }
 
     bool is_signed(const CodegenInfo &info, int ast_node) {
@@ -64,10 +61,9 @@ namespace {
         return true;
     }
 
-    std::string_view ir_type(dsl::ASTNodeType ast_node_type) {
-        static const std::unordered_map<dsl::ASTNodeType, std::string_view> ir_types = {
-            {dsl::ASTNodeType::IntType, "i32"},
-            {dsl::ASTNodeType::IntLiteral, "i32"},
+    std::string_view ir_type(dsl::SemaType ast_node_type) {
+        static const std::unordered_map<dsl::SemaType, std::string_view> ir_types = {
+            {dsl::SemaType::Int32, "i32"},
         };
         auto type = ir_types.find(ast_node_type);
         if (type != ir_types.end()) {
@@ -88,7 +84,7 @@ namespace {
             static_cast<int>(info.parser_data.types[ast_node]) <= static_cast<int>(dsl::ASTNodeType::UnaryOpEnd))) {
             return ir_type(op_sema_type(info, ast_node));
             }
-        return ir_type(info.parser_data.types[ast_node]);
+        return ir_type(info.sema_data.types[ast_node]);
     }
 
     void save_top_item(CodegenInfo &info) {
@@ -628,7 +624,7 @@ namespace {
 
         auto& ast = info.parser_data;
         assert(ast.types[ast.children[lhs(info, ast_node)]] == dsl::ASTNodeType::IntType);
-        info.output.append(ir_type(ast.types[ast.children[lhs(info, ast_node)]]));
+        info.output.append(ir_type(info.sema_data.types[ast.children[lhs(info, ast_node)]]));
         info.output.append(" @");
         info.output.append(name(info, ast_node));
         info.output.append("() {\n");
@@ -643,12 +639,12 @@ namespace {
 }
 
 bool dsl::codegen(TokensData &tokens_data, ParserData &parser_data, SemaData &sema_data, CodegenData &codegen_data, std::string &output) {
-    assert(parser_data.types[0] == ASTNodeType::Program);
+    const int program_node = 0;
+    assert(parser_data.types[program_node] == ASTNodeType::Program);
     CodegenInfo info(tokens_data, parser_data, sema_data, output);
-    auto& ast = info.parser_data;
     bool ret = true;
-    for (int function : children(info, 0)) {
-        if (ast.types[function] == ASTNodeType::Function)
+    for (int function : children(info, program_node)) {
+        if (parser_data.types[function] == ASTNodeType::Function)
             ret &= codegen_function(info, function, 0);
         else {
             // TODO exception

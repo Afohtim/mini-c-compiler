@@ -9,7 +9,7 @@
 
 namespace dsl {
 
-    enum class TokenType : short {
+    enum class TokenType : uint8_t {
         // Operators
         //
         // Arithmetic
