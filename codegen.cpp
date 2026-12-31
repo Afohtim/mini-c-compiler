@@ -412,6 +412,27 @@ namespace {
 
     }
 
+    bool codegen_assignment(CodegenInfo &info, int ast_node, int indent) {
+        bool ret = true;
+        ret &= codegen_expression(info, rhs(info, ast_node), indent);
+        std::string top_item = info.top_item;
+        // ret &= codegen_expression(info, lhs(info, ast_node), indent);
+
+        info.output.append(indent, '\t');
+        info.output.append("store ");
+        info.output.append(ir_type(info, rhs(info, ast_node)));
+        info.output.append(" ");
+        info.output.append(top_item);
+        info.output.append(", ptr %");
+        info.output.append(name(info, lhs(info, ast_node)));
+        info.output.append(".");
+        info.output.append(std::to_string(identifier_sema_id(info, lhs(info, ast_node))));
+        info.output.append(", align 4\n");
+
+        return ret;
+
+    }
+
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent) {
         int ret = true;
         switch (info.parser_data.types[ast_node]) {
@@ -474,6 +495,9 @@ namespace {
             case dsl::ASTNodeType::PostfixMinusMinus: {
                 return codegen_unary(info, ast_node, indent);
             }
+            case dsl::ASTNodeType::Assignment: {
+                return codegen_assignment(info, ast_node, indent);
+            }
             // TODO other expressions
             default: return false;
         }
@@ -524,28 +548,6 @@ namespace {
 
         return ret;
 
-
-    }
-
-    bool codegen_assignment(CodegenInfo &info, int ast_node, int indent) {
-        bool ret = true;
-        ret &= codegen_expression(info, rhs(info, ast_node), indent);
-        std::string top_item = info.top_item;
-        // ret &= codegen_expression(info, lhs(info, ast_node), indent);
-
-        info.output.append(indent, '\t');
-        info.output.append("store ");
-        info.output.append(ir_type(info, rhs(info, ast_node)));
-        info.output.append(" ");
-        info.output.append(top_item);
-        info.output.append(", ptr %");
-        info.output.append(name(info, lhs(info, ast_node)));
-        info.output.append(".");
-        info.output.append(std::to_string(identifier_sema_id(info, lhs(info, ast_node))));
-        info.output.append(", align 4\n");
-
-        return ret;
-
     }
 
     bool codegen_block(CodegenInfo &info, int ast_node, int indent);
@@ -564,9 +566,6 @@ namespace {
             }
             case dsl::ASTNodeType::Block: {
                 return codegen_block(info, ast_node, indent);
-            }
-            case dsl::ASTNodeType::Assignment: {
-                return codegen_assignment(info, ast_node, indent);
             }
 
             default: return codegen_expression(info, ast_node, indent);

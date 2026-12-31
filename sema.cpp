@@ -124,13 +124,18 @@ namespace {
                 info.sema_data.types[ast_node] = dsl::SemaType::Int32;
                 return ret;
             }
+            case dsl::ASTNodeType::Assignment: {
+                ret &= sema_lvalue(info, lhs(info, ast_node));
+                ret &= sema_expression(info, rhs(info, ast_node));
+                return ret;
+            }
             default: return false;
         }
         return ret;
     }
 
     bool sema_declaration(SemaInfo &info, int ast_node) {
-        bool ret;
+        bool ret = true;
 
 
         int intern = token_info(info, ast_node);
@@ -173,11 +178,6 @@ namespace {
             }
             case dsl::ASTNodeType::Block: {
                 return sema_block(info, ast_node);
-            }
-            case dsl::ASTNodeType::Assignment: {
-                ret &= sema_lvalue(info, lhs(info, ast_node));
-                ret &= sema_expression(info, rhs(info, ast_node));
-                return ret;
             }
 
             default: return sema_expression(info, ast_node);
@@ -263,8 +263,6 @@ bool dsl::sema(TokensData &tokens_data, ParserData &parser_data, SemaData &sema_
     }
     // TODO check the type of the function
     info.sema_data.types[program_node] = dsl::SemaType::Int32;
-
-
 
     return ret;
 }
