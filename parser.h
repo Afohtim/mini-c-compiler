@@ -68,6 +68,11 @@ namespace dsl {
         BoolType,
     };
 
+    enum class ParseReturnCode : uint8_t {
+        EmptyNode = 1,
+        WrongToken,
+    };
+
     struct ASTNode {
         int token_ref;
         int left = -1;
@@ -81,7 +86,7 @@ namespace dsl {
         std::vector<ASTNodeType> types;
         std::vector<int> scratch_stack;
     };
-
+    int parse_return_code(ParseReturnCode code);
     int ast_get_child(const ParserData &data, int parent, int child_id);
     std::string_view primary_data(const ParserData &data, const TokensData &tokens_data, int node);
 

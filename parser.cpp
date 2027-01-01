@@ -9,15 +9,6 @@ namespace {
         dsl::ParserData &parser_data;
     };
 
-    enum class ParseReturnCode : uint8_t {
-        EmptyNode = 1,
-        WrongToken,
-    };
-
-    int parse_return_code(ParseReturnCode code) {
-        return -static_cast<int>(code);
-    }
-
     struct BinaryOp {
         int precedence;
         dsl::ASTNodeType type;
@@ -145,7 +136,7 @@ namespace {
 
 
     int parse_unary(ParseInfo &info) {
-        int node = parse_return_code(ParseReturnCode::EmptyNode);
+        int node = parse_return_code(dsl::ParseReturnCode::EmptyNode);
         switch (current_token(info)) {
             case dsl::TokenType::Plus: {
                 info.current_token++;
@@ -320,7 +311,7 @@ namespace {
                 return node_id;
             }
             default: {
-                int node = parse_return_code(ParseReturnCode::EmptyNode);
+                int node = parse_return_code(dsl::ParseReturnCode::EmptyNode);
                 if (current_token(info) != dsl::TokenType::Semicolon)
                     node = parse_expression(info);
                 expect_token(info, dsl::TokenType::Semicolon);
@@ -447,6 +438,9 @@ std::string_view dsl::primary_data(const ParserData &data, const TokensData &tok
     }
 }
 
+int dsl::parse_return_code(ParseReturnCode code) {
+    return -static_cast<int>(code);
+}
 
 bool dsl::parse(const TokensData &tokens_data, ParserData &parser_data) {
     ParseInfo info(0, tokens_data, parser_data);

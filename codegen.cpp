@@ -437,6 +437,10 @@ namespace {
 
     bool codegen_expression(CodegenInfo &info, int ast_node, int indent) {
         int ret = true;
+        if (ast_node == dsl::parse_return_code(dsl::ParseReturnCode::EmptyNode)) {
+            // empty node
+            return true;
+        }
         switch (info.parser_data.types[ast_node]) {
 
             case dsl::ASTNodeType::IntLiteral: {
