@@ -19,9 +19,22 @@ namespace dsl {
         Pointer
     };
 
+    struct FunctionIdInfo {
+        int intern;
+        int from;
+        int to;
+    };
+
+    struct FunctionInfo {
+        int left;
+        int right;
+    };
+
     struct SemaData {
         std::vector<SemaType> types;
         std::vector<int> id;
+        std::vector<FunctionInfo> function_info;
+        std::vector<FunctionIdInfo> function_id_info;
     };
 
     bool sema(TokensData &tokens_data, ParserData &parser_data, SemaData &sema_data);

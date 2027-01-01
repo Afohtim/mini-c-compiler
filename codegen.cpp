@@ -17,6 +17,7 @@ namespace {
         int current_label = 0;
         std::string top_label;
         std::vector<int> loops_stack;
+        int current_function = 0;
         bool loop_short_circuit = false;
     };
 
@@ -672,14 +673,6 @@ namespace {
     }
 
     bool codegen_declaration(CodegenInfo &info, int ast_node, int indent) {
-        info.output.append(indent, '\t');
-        info.output.append("%");
-        info.output.append(name(info, ast_node));
-        info.output.append(".");
-        info.output.append(std::to_string(identifier_sema_id(info, ast_node)));
-        info.output.append(" = alloca ");
-        info.output.append(ir_type(info, lhs(info, ast_node)));
-        info.output.append(", align 4\n");
         bool ret = true;
         if (rhs(info, ast_node) != -1) {
             ret &= codegen_expression(info, rhs(info, ast_node), indent);
@@ -733,9 +726,20 @@ namespace {
         codegen_label(info, std::string("func_entry_") + std::string(name(info, ast_node)));
         bool ret = true;
 
-        // info.output.append(indent+1, '\t');
-        // info.output.append("%" + std::to_string(info.current_temp) +" = alloca i32, align 4\n");
-        // save_top_item(info);
+        for (int i = info.sema_data.function_info[info.current_function].left; i < info.sema_data.function_info[info.current_function].right; ++i) {
+            for (int id = info.sema_data.function_id_info[i].from; id < info.sema_data.function_id_info[i].to; ++id) {
+                info.output.append(indent+1, '\t');
+                info.output.append("%");
+                info.output.append(info.tokens_data.identifiers[info.sema_data.function_id_info[i].intern]);
+                info.output.append(".");
+                info.output.append(std::to_string(id));
+                info.output.append(" = alloca ");
+                info.output.append("i32");
+                info.output.append(", align 4\n");
+            }
+        }
+
+        info.current_function++;
 
         ret &= codegen_block(info, children(info, ast_node)[1], indent + 1);
         info.output.append("}\n");

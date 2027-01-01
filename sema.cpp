@@ -10,6 +10,7 @@ namespace {
         dsl::SemaData &sema_data;
         std::vector<std::pair<int, int>> scope_id_stack;
         std::vector<int> id_top;
+        std::vector<int> id_top_func_copy;
         std::vector<int> id_current;
         int top_scope_ptr = 0;
         int loop_counter = 0;
@@ -274,8 +275,20 @@ namespace {
         auto func_children = children(info, ast_node);
         // TODO save the function params types and function type
 
+        info.id_top_func_copy = info.id_top;
+
         ret &= sema_type(info, func_children.front());
         ret &= sema_block(info, func_children.back());
+
+        int left = info.sema_data.function_id_info.size();
+
+        for (int i = 0; i < info.id_top.size(); ++i) {
+            if (info.id_top[i] > info.id_top_func_copy[i]) {
+                info.sema_data.function_id_info.emplace_back(i, info.id_top_func_copy[i] + 1, info.id_top[i] + 1);
+            }
+        }
+        info.sema_data.function_info.emplace_back(left, info.sema_data.function_id_info.size());
+
 
 
         // I think it's a declaration so it shouldn't return the type?
@@ -292,6 +305,7 @@ bool dsl::sema(TokensData &tokens_data, ParserData &parser_data, SemaData &sema_
     sema_data.types = std::vector (parser_data.nodes.size(), SemaType::Void);
     sema_data.id = std::vector (parser_data.nodes.size(), -1);
     info.id_top = std::vector (tokens_data.identifiers.size(), -1);
+    info.id_top_func_copy = info.id_top;
     info.id_current = std::vector (tokens_data.identifiers.size(), -1);
 
     const int program_node = 0;
