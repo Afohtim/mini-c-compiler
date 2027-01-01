@@ -18,6 +18,8 @@ namespace dsl {
         If,
         While,
         For,
+        Break,
+        Continue,
 
         // Binary
         Multiplication,

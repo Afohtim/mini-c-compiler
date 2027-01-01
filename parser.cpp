@@ -258,6 +258,22 @@ namespace {
                 info.parser_data.nodes[node_id].right = parse_statement(info);
                 return node_id;
             }
+            case dsl::TokenType::BreakKeyword: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::Break);
+                info.current_token++;
+                expect_token(info, dsl::TokenType::Semicolon);
+                info.current_token++;
+                return node_id;
+            }
+
+            case dsl::TokenType::ContinueKeyword: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::Continue);
+                info.current_token++;
+                expect_token(info, dsl::TokenType::Semicolon);
+                info.current_token++;
+                return node_id;
+            }
+
             case dsl::TokenType::ReturnKeyword: {
                 int node_id = create_ast_node(info, dsl::ASTNodeType::Return);
                 info.current_token++;

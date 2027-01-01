@@ -12,6 +12,7 @@ namespace {
         std::vector<int> id_top;
         std::vector<int> id_current;
         int top_scope_ptr = 0;
+        int loop_counter = 0;
 
     };
 
@@ -182,7 +183,15 @@ namespace {
             }
             case dsl::ASTNodeType::While: {
                 ret &= sema_expression(info, lhs(info, ast_node));
+                info.loop_counter++;
                 ret &= sema_statement(info, rhs(info, ast_node));
+                info.loop_counter--;
+                return ret;
+            }
+
+            case dsl::ASTNodeType::Break:
+            case dsl::ASTNodeType::Continue: {
+                ret &= info.loop_counter > 0;
                 return ret;
             }
 

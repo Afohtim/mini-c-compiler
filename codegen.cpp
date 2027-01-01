@@ -17,6 +17,7 @@ namespace {
         int current_label = 0;
         std::string top_label;
         std::vector<int> loops_stack;
+        bool loop_short_circuit = false;
     };
 
     int lhs(const CodegenInfo &info, int ast_node) {
@@ -563,6 +564,7 @@ namespace {
         }
 
         int label = info.current_label++;
+        info.loops_stack.push_back(label);
 
         info.output.append(indent, '\t');
         info.output.append("br label %loop_cond" + std::to_string(label) + "\n");
@@ -592,6 +594,8 @@ namespace {
 
         ret &= codegen_label(info, "loop_exit" + std::to_string(label));
 
+        info.loops_stack.pop_back();
+
 
         return ret;
 
@@ -616,6 +620,19 @@ namespace {
             }
             case dsl::ASTNodeType::While: {
                 return codegen_loop(info, ast_node, indent);
+            }
+            case dsl::ASTNodeType::Break: {
+                info.loop_short_circuit = true;
+                info.output.append(indent, '\t');
+                info.output.append("br label %loop_exit" + std::to_string(info.loops_stack.back()) + "\n");
+                return true;
+
+            }
+            case dsl::ASTNodeType::Continue: {
+                info.loop_short_circuit = true;
+                info.output.append(indent, '\t');
+                info.output.append("br label %loop_cond" + std::to_string(info.loops_stack.back()) + "\n");
+                return true;
             }
 
             default: return codegen_expression(info, ast_node, indent);
@@ -656,6 +673,10 @@ namespace {
             }
             else {
                 ret &= codegen_statement(info, block_item, indent);
+            }
+            if (info.loop_short_circuit) {
+                info.loop_short_circuit = false;
+                break;
             }
         }
         return ret;
