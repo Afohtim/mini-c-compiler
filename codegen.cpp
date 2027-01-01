@@ -554,16 +554,34 @@ namespace {
 
     }
 
+    bool codegen_declaration(CodegenInfo &info, int ast_node, int indent);
+
     bool codegen_loop(CodegenInfo &info, int ast_node, int indent) {
         bool ret = true;
         int condition_node, body_node;
+        int declaration_node = -1, post_body_node = -1;
         switch (ast_type(info, ast_node)) {
             case dsl::ASTNodeType::While: {
                 condition_node = lhs(info, ast_node);
                 body_node = rhs(info, ast_node);
                 break;
             }
+            case dsl::ASTNodeType::For: {
+                auto for_children = children(info, ast_node);
+                declaration_node = for_children[0];
+                condition_node = for_children[1];
+                post_body_node = for_children[2];
+                body_node = for_children[3];
+                break;
+            }
             default: return false;
+        }
+
+        if (declaration_node != -1 && ast_type(info, declaration_node) == dsl::ASTNodeType::Declaration) {
+            ret &= codegen_declaration(info, declaration_node, indent);
+        }
+        else {
+            ret &= codegen_expression(info, declaration_node, indent);
         }
 
         int label = info.current_label++;
@@ -576,12 +594,19 @@ namespace {
 
         ret &= codegen_expression(info, condition_node, indent);
 
-        ret &= int_to_bool(info, indent);
+        if (condition_node != -1) {
+            ret &= int_to_bool(info, indent);
+            info.output.append(indent, '\t');
+            info.output.append("br i1 ");
+            info.output.append(info.top_item);
+            info.output.append(", label %loop_body" + std::to_string(label) + ", label %loop_exit" + std::to_string(label) + "\n");
+        }
+        else {
+            info.output.append(indent, '\t');
+            info.output.append("br label %loop_body" + std::to_string(label) + "\n");
+        }
 
-        info.output.append(indent, '\t');
-        info.output.append("br i1 ");
-        info.output.append(info.top_item);
-        info.output.append(", label %loop_body" + std::to_string(label) + ", label %loop_exit" + std::to_string(label) + "\n");
+
 
         ret &= codegen_label(info, "loop_body" + std::to_string(label));
 
@@ -591,6 +616,8 @@ namespace {
         info.output.append("br label %loop_post_body" + std::to_string(label) + "\n");
 
         ret &= codegen_label(info, "loop_post_body" + std::to_string(label));
+
+        ret &= codegen_expression(info, post_body_node, indent);
 
         info.output.append(indent, '\t');
         info.output.append("br label %loop_cond" + std::to_string(label) + "\n");
@@ -622,7 +649,8 @@ namespace {
             case dsl::ASTNodeType::Block: {
                 return codegen_block(info, ast_node, indent);
             }
-            case dsl::ASTNodeType::While: {
+            case dsl::ASTNodeType::While:
+            case dsl::ASTNodeType::For: {
                 return codegen_loop(info, ast_node, indent);
             }
             case dsl::ASTNodeType::Break: {
@@ -704,6 +732,11 @@ namespace {
         // children(info, ast_node)[1];
         codegen_label(info, std::string("func_entry_") + std::string(name(info, ast_node)));
         bool ret = true;
+
+        // info.output.append(indent+1, '\t');
+        // info.output.append("%" + std::to_string(info.current_temp) +" = alloca i32, align 4\n");
+        // save_top_item(info);
+
         ret &= codegen_block(info, children(info, ast_node)[1], indent + 1);
         info.output.append("}\n");
         return ret;

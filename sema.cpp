@@ -188,6 +188,35 @@ namespace {
                 info.loop_counter--;
                 return ret;
             }
+            case dsl::ASTNodeType::For: {
+                auto for_children = children(info, ast_node);
+                int prev_scope = info.top_scope_ptr;
+                info.top_scope_ptr = info.scope_id_stack.size();
+                if (for_children[0] != -1) {
+                    if (ast_type(info, for_children[0]) == dsl::ASTNodeType::Declaration) {
+                        ret &= sema_declaration(info, for_children[0]);
+                    }
+                    else {
+                        ret &= sema_expression(info, for_children[0]);
+                    }
+                }
+                ret &= sema_expression(info, for_children[1]);
+                ret &= sema_expression(info, for_children[2]);
+                info.loop_counter++;
+                ret &= sema_statement(info, for_children[3]);
+                info.loop_counter--;
+
+                while (info.top_scope_ptr < static_cast<int>(info.scope_id_stack.size())) {
+                    auto [intern, prev_scope_id] = info.scope_id_stack.back();
+                    info.id_current[intern] = prev_scope_id;
+                    info.scope_id_stack.pop_back();
+                }
+
+                info.top_scope_ptr = prev_scope;
+
+
+
+            }
 
             case dsl::ASTNodeType::Break:
             case dsl::ASTNodeType::Continue: {
@@ -204,8 +233,8 @@ namespace {
         bool ret = true;
 
         int prev_scope = info.top_scope_ptr;
-
         info.top_scope_ptr = info.scope_id_stack.size();
+
         for (int block_item : children(info, ast_node)) {
             if (ast_type(info, block_item) == dsl::ASTNodeType::Declaration) {
                 ret &= sema_declaration(info, block_item);

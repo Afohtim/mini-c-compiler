@@ -96,6 +96,10 @@ namespace {
         return true;
     }
 
+    bool lookahead_type(ParseInfo &info) {
+        return current_token(info) >= dsl::TokenType::TypesStart && current_token(info) <= dsl::TokenType::TypesEnd;
+    }
+
     int parse_expression(ParseInfo &info);
 
     int parse_type(ParseInfo &info) {
@@ -223,6 +227,19 @@ namespace {
         return parse_assignment(info);
     }
 
+    int parse_declaration(ParseInfo &info);
+
+    int parse_for_init(ParseInfo &info) {
+        if (lookahead_type(info)) {
+            return parse_declaration(info);
+        }
+
+        int node_id = parse_expression(info);
+        expect_token(info, dsl::TokenType::Semicolon);
+        info.current_token++;
+        return node_id;
+    }
+
     int parse_block(ParseInfo &info);
 
     int parse_statement(ParseInfo &info) {
@@ -258,6 +275,25 @@ namespace {
                 info.parser_data.nodes[node_id].right = parse_statement(info);
                 return node_id;
             }
+            case dsl::TokenType::ForKeyword: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::For);
+                int scratch_ptr = info.parser_data.scratch_stack.size();
+
+                info.current_token++;
+                expect_token(info, dsl::TokenType::ParenthesisOpen);
+                info.current_token++;
+                info.parser_data.scratch_stack.push_back(parse_for_init(info));
+                info.parser_data.scratch_stack.push_back(parse_expression(info));
+                expect_token(info, dsl::TokenType::Semicolon);
+                info.current_token++;
+                info.parser_data.scratch_stack.push_back(parse_expression(info));
+                expect_token(info, dsl::TokenType::ParenthesisClose);
+                info.current_token++;
+                info.parser_data.scratch_stack.push_back(parse_statement(info));
+
+                connect_parent_child(info, node_id, scratch_ptr);
+                return node_id;
+            }
             case dsl::TokenType::BreakKeyword: {
                 int node_id = create_ast_node(info, dsl::ASTNodeType::Break);
                 info.current_token++;
@@ -265,7 +301,6 @@ namespace {
                 info.current_token++;
                 return node_id;
             }
-
             case dsl::TokenType::ContinueKeyword: {
                 int node_id = create_ast_node(info, dsl::ASTNodeType::Continue);
                 info.current_token++;
@@ -273,7 +308,6 @@ namespace {
                 info.current_token++;
                 return node_id;
             }
-
             case dsl::TokenType::ReturnKeyword: {
                 int node_id = create_ast_node(info, dsl::ASTNodeType::Return);
                 info.current_token++;
@@ -317,7 +351,7 @@ namespace {
     }
 
     int parse_block_item(ParseInfo &info) {
-        if (current_token(info) >= dsl::TokenType::TypesStart && current_token(info) <= dsl::TokenType::TypesEnd) {
+        if (lookahead_type(info)) {
             return parse_declaration(info);
         }
         else {
