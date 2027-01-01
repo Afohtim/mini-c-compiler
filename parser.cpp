@@ -10,7 +10,7 @@ namespace {
     };
 
     enum class ParseReturnCode : uint8_t {
-        EmptyNode = 1,  
+        EmptyNode = 1,
         WrongToken,
     };
 
@@ -246,6 +246,17 @@ namespace {
             }
             case dsl::TokenType::BraceOpen : {
                 return parse_block(info);
+            }
+            case dsl::TokenType::WhileKeyword: {
+                int node_id = create_ast_node(info, dsl::ASTNodeType::While);
+                info.current_token++;
+                expect_token(info, dsl::TokenType::ParenthesisOpen);
+                info.current_token++;
+                info.parser_data.nodes[node_id].left = parse_expression(info);
+                expect_token(info, dsl::TokenType::ParenthesisClose);
+                info.current_token++;
+                info.parser_data.nodes[node_id].right = parse_statement(info);
+                return node_id;
             }
             case dsl::TokenType::ReturnKeyword: {
                 int node_id = create_ast_node(info, dsl::ASTNodeType::Return);

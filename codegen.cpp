@@ -550,6 +550,53 @@ namespace {
 
     }
 
+    bool codegen_loop(CodegenInfo &info, int ast_node, int indent) {
+        bool ret = true;
+        int condition_node, body_node;
+        switch (ast_type(info, ast_node)) {
+            case dsl::ASTNodeType::While: {
+                condition_node = lhs(info, ast_node);
+                body_node = rhs(info, ast_node);
+                break;
+            }
+            default: return false;
+        }
+
+        int label = info.current_label++;
+
+        info.output.append(indent, '\t');
+        info.output.append("br label %loop_cond" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "loop_cond" + std::to_string(label));
+
+        ret &= codegen_expression(info, condition_node, indent);
+
+        ret &= int_to_bool(info, indent);
+
+        info.output.append(indent, '\t');
+        info.output.append("br i1 ");
+        info.output.append(info.top_item);
+        info.output.append(", label %loop_body" + std::to_string(label) + ", label %loop_exit" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "loop_body" + std::to_string(label));
+
+        ret &= codegen_statement(info, body_node, indent);
+
+        info.output.append(indent, '\t');
+        info.output.append("br label %loop_post_body" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "loop_post_body" + std::to_string(label));
+
+        info.output.append(indent, '\t');
+        info.output.append("br label %loop_cond" + std::to_string(label) + "\n");
+
+        ret &= codegen_label(info, "loop_exit" + std::to_string(label));
+
+
+        return ret;
+
+    }
+
     bool codegen_block(CodegenInfo &info, int ast_node, int indent);
 
     bool codegen_statement(CodegenInfo &info, int ast_node, int indent) {
@@ -566,6 +613,9 @@ namespace {
             }
             case dsl::ASTNodeType::Block: {
                 return codegen_block(info, ast_node, indent);
+            }
+            case dsl::ASTNodeType::While: {
+                return codegen_loop(info, ast_node, indent);
             }
 
             default: return codegen_expression(info, ast_node, indent);

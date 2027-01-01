@@ -127,6 +127,7 @@ namespace {
             case dsl::ASTNodeType::Assignment: {
                 ret &= sema_lvalue(info, lhs(info, ast_node));
                 ret &= sema_expression(info, rhs(info, ast_node));
+                info.sema_data.types[ast_node] = dsl::SemaType::Int32;
                 return ret;
             }
             default: return false;
@@ -178,6 +179,11 @@ namespace {
             }
             case dsl::ASTNodeType::Block: {
                 return sema_block(info, ast_node);
+            }
+            case dsl::ASTNodeType::While: {
+                ret &= sema_expression(info, lhs(info, ast_node));
+                ret &= sema_statement(info, rhs(info, ast_node));
+                return ret;
             }
 
             default: return sema_expression(info, ast_node);
