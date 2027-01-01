@@ -13,6 +13,30 @@ int main() {
         c = a && b;
     }
 
+    while (1) {
+        { break; }
+        a = a && b;
+    }
+
+    while (1) {
+        if (a) { break; } else { break; }
+        a = a && b;
+    }
+
+    while (1) {
+        if (a) { a = a + 1; } else { break; }
+        a = a + 1;
+        break;
+        a = a + 1;
+    }
+
+    while (1) {
+        if (0) { break; } else { a = a + 1; }
+        a = a + 1;
+        break;
+        a = a + 1;
+    }
+
     int x = 0;
     int y = 9;
 

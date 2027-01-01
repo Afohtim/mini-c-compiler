@@ -532,6 +532,8 @@ namespace {
         ret &= codegen_label(info, "if_body" + std::to_string(label));
 
         ret &= codegen_statement(info, if_children[1], indent);
+        bool if_block_loop_short_circuit = info.loop_short_circuit;
+        info.loop_short_circuit = false;
 
         info.output.append(indent, '\t');
         info.output.append("br label %if_exit" + std::to_string(label) + "\n");
@@ -541,6 +543,7 @@ namespace {
         if (if_children.size() > 2) {
             ret &= codegen_statement(info, if_children[2], indent);
         }
+        info.loop_short_circuit &= if_block_loop_short_circuit;
 
         info.output.append(indent, '\t');
         info.output.append("br label %if_exit" + std::to_string(label) + "\n");
@@ -595,6 +598,7 @@ namespace {
         ret &= codegen_label(info, "loop_exit" + std::to_string(label));
 
         info.loops_stack.pop_back();
+        info.loop_short_circuit = false;
 
 
         return ret;
@@ -675,7 +679,6 @@ namespace {
                 ret &= codegen_statement(info, block_item, indent);
             }
             if (info.loop_short_circuit) {
-                info.loop_short_circuit = false;
                 break;
             }
         }
