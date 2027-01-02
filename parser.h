@@ -59,7 +59,8 @@ namespace dsl {
         PrefixMinusMinus,
         PostfixPlusPlus,
         PostfixMinusMinus,
-        UnaryOpEnd=PostfixMinusMinus,
+        FunctionCall,
+        UnaryOpEnd=FunctionCall,
 
         // Primary
         Identifier,

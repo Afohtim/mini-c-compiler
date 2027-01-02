@@ -28,6 +28,8 @@ namespace dsl {
     struct FunctionInfo {
         int left;
         int right;
+        int intern;
+        int id;
     };
 
     struct SemaData {

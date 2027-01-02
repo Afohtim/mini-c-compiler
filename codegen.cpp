@@ -465,6 +465,17 @@ namespace {
                 save_top_item(info);
                 return ret;
             }
+            case dsl::ASTNodeType::FunctionCall: {
+                info.output.append(indent, '\t');
+                info.output.append("%t" + std::to_string(info.current_temp) + " = call ");
+                info.output.append(ir_type(info, ast_node));
+                info.output.append(" @");
+                info.output.append(name(info, ast_node));
+                info.output.append("(");
+                info.output.append(")\n");
+                save_top_item(info);
+                return ret;
+            }
             case dsl::ASTNodeType::Multiplication:
             case dsl::ASTNodeType::Division:
             case dsl::ASTNodeType::Modulo:
@@ -746,7 +757,7 @@ namespace {
         info.current_function++;
 
         ret &= codegen_block(info, children(info, ast_node)[1], indent + 1);
-        info.output.append("}\n");
+        info.output.append("}\n\n");
         return ret;
     }
 

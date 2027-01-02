@@ -131,7 +131,24 @@ namespace {
     }
 
     int parse_postfix(ParseInfo &info) {
-        return parse_primary(info);
+        int node = parse_primary(info);
+        if (current_token(info) == dsl::TokenType::ParenthesisOpen) {
+            info.current_token++;
+            info.parser_data.types[node] = dsl::ASTNodeType::FunctionCall;
+            int scratch_ptr = info.parser_data.scratch_stack.size();
+            if (current_token(info) != dsl::TokenType::ParenthesisClose) {
+                info.parser_data.scratch_stack.push_back(parse_expression(info));
+            }
+            while (current_token(info) != dsl::TokenType::ParenthesisClose) {
+                expect_token(info, dsl::TokenType::Comma);
+                info.current_token++;
+                info.parser_data.scratch_stack.push_back(parse_expression(info));
+            }
+            expect_token(info, dsl::TokenType::ParenthesisClose);
+            info.current_token++;
+            connect_parent_child(info, node, scratch_ptr);
+        }
+        return node;
     }
 
 
@@ -449,7 +466,7 @@ bool dsl::parse(const TokensData &tokens_data, ParserData &parser_data) {
     while (current_token(info) != dsl::TokenType::Eof) {
         int func_node = parse_function(info);
         info.parser_data.scratch_stack.push_back(func_node);
-        connect_parent_child(info, node, scratch_ptr);
     }
+    connect_parent_child(info, node, scratch_ptr);
     return true;
 }

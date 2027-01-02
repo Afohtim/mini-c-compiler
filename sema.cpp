@@ -90,6 +90,25 @@ namespace {
                 info.sema_data.id[ast_node] = info.id_current[intern];
                 return ret;
             }
+            case dsl::ASTNodeType::FunctionCall: {
+                bool function_exists = false;
+                int intern = token_info(info, ast_node);
+                int sema_id = info.id_current[intern];
+                for (auto func_info : info.sema_data.function_info) {
+                    if (func_info.intern == intern && func_info.id == sema_id) {
+                        function_exists = true;
+                        break;
+                    }
+                }
+                if (function_exists) {
+                    for (auto child : children(info, ast_node)) {
+                        sema_expression(info, child);
+                    }
+                    info.sema_data.types[ast_node] = dsl::SemaType::Int32;
+                }
+                ret &= function_exists;
+                return ret;
+            }
             case dsl::ASTNodeType::Multiplication:
             case dsl::ASTNodeType::Division:
             case dsl::ASTNodeType::Modulo:
@@ -162,7 +181,7 @@ namespace {
         return ret;
     }
 
-    bool sema_block(SemaInfo &info, int ast_node);
+    bool sema_block(SemaInfo &info, int ast_node, int function_scope_ptr=-1);
 
     bool sema_statement(SemaInfo &info, int ast_node) {
         bool ret = true;
@@ -230,11 +249,17 @@ namespace {
         return ret;
     }
 
-    bool sema_block(SemaInfo &info, int ast_node) {
+    bool sema_block(SemaInfo &info, int ast_node, int function_scope_ptr) {
         bool ret = true;
 
         int prev_scope = info.top_scope_ptr;
-        info.top_scope_ptr = info.scope_id_stack.size();
+        if (function_scope_ptr == -1) {
+            info.top_scope_ptr = info.scope_id_stack.size();
+        }
+        else {
+            info.top_scope_ptr = function_scope_ptr;
+        }
+
 
         for (int block_item : children(info, ast_node)) {
             if (ast_type(info, block_item) == dsl::ASTNodeType::Declaration) {
@@ -271,6 +296,10 @@ namespace {
         info.sema_data.id[ast_node] = ++info.id_top[intern];
         info.id_current[intern] = info.id_top[intern];
 
+        int func_info_id = info.sema_data.function_info.size();
+        info.sema_data.function_info.emplace_back(-1, -1, intern, info.sema_data.id[ast_node]);
+
+
 
         auto func_children = children(info, ast_node);
         // TODO save the function params types and function type
@@ -278,7 +307,8 @@ namespace {
         info.id_top_func_copy = info.id_top;
 
         ret &= sema_type(info, func_children.front());
-        ret &= sema_block(info, func_children.back());
+        int scope_ptr = info.scope_id_stack.size();
+        ret &= sema_block(info, func_children.back(), scope_ptr);
 
         int left = info.sema_data.function_id_info.size();
 
@@ -287,7 +317,8 @@ namespace {
                 info.sema_data.function_id_info.emplace_back(i, info.id_top_func_copy[i] + 1, info.id_top[i] + 1);
             }
         }
-        info.sema_data.function_info.emplace_back(left, info.sema_data.function_id_info.size());
+        info.sema_data.function_info[func_info_id].left = left;
+        info.sema_data.function_info[func_info_id].right = info.sema_data.function_id_info.size();
 
 
 
